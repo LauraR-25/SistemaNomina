@@ -73,6 +73,15 @@ export function formatFecha(fecha) {
   return `${partes.dia}/${partes.mes}/${partes.anio}`;
 }
 
+export function etiquetaPeriodo(periodo) {
+  if (!periodo) return GUION;
+  if (periodo.nombre || periodo.descripcion) return periodo.nombre || periodo.descripcion;
+  if (periodo.fecha_inicio || periodo.fecha_fin) {
+    return `${formatFecha(periodo.fecha_inicio)} - ${formatFecha(periodo.fecha_fin)}`;
+  }
+  return String(periodo.id ?? GUION);
+}
+
 export function formatFechaHora(fecha) {
   const partes = obtenerPartesFecha(fecha);
 

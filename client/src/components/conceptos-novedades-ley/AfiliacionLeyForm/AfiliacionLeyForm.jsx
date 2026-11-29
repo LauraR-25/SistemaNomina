@@ -11,7 +11,8 @@ import {
 } from './afiliacionLeyForm.model.js';
 import styles from './AfiliacionLeyForm.module.css';
 
-function nombrePersona(persona) {
+function nombrePersona(contrato) {
+  const persona = contrato?.persona ?? contrato ?? {};
   return [persona.primer_nombre, persona.primer_apellido]
     .filter(Boolean)
     .join(' ');
@@ -19,7 +20,7 @@ function nombrePersona(persona) {
 
 export function AfiliacionLeyForm({
   initialData,
-  personas = [],
+  contratos = [],
   tiposAporte = [],
   onSubmit,
   onCancel,
@@ -41,29 +42,26 @@ export function AfiliacionLeyForm({
 
   return (
     <form className={styles.formulario} onSubmit={manejarEnvio}>
-      <FormField label="Persona" required className={styles.completo}>
-        {personas.length > 0 ? (
+      <FormField label="Contrato" required className={styles.completo}>
+        {contratos.length > 0 ? (
           <Select
-            name="persona_id"
-            value={estado.persona_id}
-            onChange={(evento) => {
-              actualizar('persona_id', evento.target.value);
-              actualizar('contrato_id', evento.target.value);
-            }}
-            options={personas.map((persona) => ({
-              value: String(persona.id),
-              label: `${nombrePersona(persona)} · ${persona.cedula ?? ''}`,
+            name="contrato_id"
+            value={estado.contrato_id}
+            onChange={(evento) => actualizar('contrato_id', evento.target.value)}
+            options={contratos.map((contrato) => ({
+              value: String(contrato.id),
+              label: `${nombrePersona(contrato)} · ${contrato.persona?.cedula ?? contrato.cedula ?? ''} · ${contrato.cargo_nombre ?? contrato.cargo?.nombre ?? ''}`,
             }))}
-            placeholder="Seleccione una persona"
+            placeholder="Seleccione un contrato"
             required
             disabled={loading}
           />
         ) : (
           <Input
-            name="persona_id"
-            value={estado.persona_id}
-            onChange={(evento) => actualizar('persona_id', evento.target.value)}
-            placeholder="Identificador de la persona"
+            name="contrato_id"
+            value={estado.contrato_id}
+            onChange={(evento) => actualizar('contrato_id', evento.target.value)}
+            placeholder="Identificador del contrato"
             required
             disabled={loading}
           />

@@ -6,14 +6,15 @@ import { Input } from '../../common/forms/Input/index.js';
 import { Select } from '../../common/forms/Select/index.js';
 import { Textarea } from '../../common/forms/Textarea/index.js';
 import {
-  ESTADOS_PRESTAMO,
   MODALIDADES_DESCUENTO,
+  calcularCuota,
   crearEstadoPrestamo,
   prepararPayloadPrestamo,
 } from './prestamoForm.model.js';
 import styles from './PrestamoForm.module.css';
 
-function nombrePersona(persona) {
+function nombrePersona(contrato) {
+  const persona = contrato?.persona ?? contrato ?? {};
   return [persona.primer_nombre, persona.primer_apellido]
     .filter(Boolean)
     .join(' ');
@@ -21,7 +22,7 @@ function nombrePersona(persona) {
 
 export function PrestamoForm({
   initialData,
-  personas = [],
+  contratos = [],
   conceptos = [],
   onSubmit,
   onCancel,
@@ -41,31 +42,33 @@ export function PrestamoForm({
     onSubmit?.(prepararPayloadPrestamo(estado), estado);
   }
 
+  const cuotaEstimada = calcularCuota(
+    Number(estado.monto_aprobado || 0),
+    Math.max(1, Number(estado.nro_cuotas || 1))
+  );
+
   return (
     <form className={styles.formulario} onSubmit={manejarEnvio}>
-      <FormField label="Persona" required className={styles.completo}>
-        {personas.length > 0 ? (
+      <FormField label="Contrato" required className={styles.completo}>
+        {contratos.length > 0 ? (
           <Select
-            name="persona_id"
-            value={estado.persona_id}
-            onChange={(evento) => {
-              actualizar('persona_id', evento.target.value);
-              actualizar('contrato_id', evento.target.value);
-            }}
-            options={personas.map((persona) => ({
-              value: String(persona.id),
-              label: `${nombrePersona(persona)} · ${persona.cedula ?? ''}`,
+            name="contrato_id"
+            value={estado.contrato_id}
+            onChange={(evento) => actualizar('contrato_id', evento.target.value)}
+            options={contratos.map((contrato) => ({
+              value: String(contrato.id),
+              label: `${nombrePersona(contrato)} · ${contrato.persona?.cedula ?? contrato.cedula ?? ''} · ${contrato.cargo_nombre ?? contrato.cargo?.nombre ?? ''}`,
             }))}
-            placeholder="Seleccione una persona"
+            placeholder="Seleccione un contrato"
             required
             disabled={loading}
           />
         ) : (
           <Input
-            name="persona_id"
-            value={estado.persona_id}
-            onChange={(evento) => actualizar('persona_id', evento.target.value)}
-            placeholder="Identificador de la persona"
+            name="contrato_id"
+            value={estado.contrato_id}
+            onChange={(evento) => actualizar('contrato_id', evento.target.value)}
+            placeholder="Identificador del contrato"
             required
             disabled={loading}
           />
@@ -118,13 +121,9 @@ export function PrestamoForm({
       <FormField label="Modalidad de descuento" required>
         <Select
           name="modalidad_descuento"
-          value={estado.modalidad_descuento}
-          onChange={(evento) =>
-            actualizar('modalidad_descuento', evento.target.value)
-          }
+          value="CUOTA_FIJA"
           options={MODALIDADES_DESCUENTO}
-          required
-          disabled={loading}
+          disabled
         />
       </FormField>
 
@@ -148,12 +147,9 @@ export function PrestamoForm({
         <Input
           name="valor_cuota"
           type="number"
-          min="0"
-          step="0.01"
-          value={estado.valor_cuota}
-          onChange={(evento) => actualizar('valor_cuota', evento.target.value)}
+          value={cuotaEstimada}
           placeholder="Se calcula automáticamente"
-          disabled={loading}
+          disabled
         />
       </FormField>
 
@@ -161,10 +157,7 @@ export function PrestamoForm({
         <DateInput
           name="fecha_aprobacion"
           value={estado.fecha_aprobacion}
-          onChange={(evento) => {
-            actualizar('fecha_aprobacion', evento.target.value);
-            actualizar('fecha_solicitud', evento.target.value);
-          }}
+          onChange={(evento) => actualizar('fecha_aprobacion', evento.target.value)}
           required
           disabled={loading}
         />
@@ -178,16 +171,6 @@ export function PrestamoForm({
             actualizar('fecha_inicio_descuento', evento.target.value)
           }
           required
-          disabled={loading}
-        />
-      </FormField>
-
-      <FormField label="Estado">
-        <Select
-          name="estado"
-          value={estado.estado}
-          onChange={(evento) => actualizar('estado', evento.target.value)}
-          options={ESTADOS_PRESTAMO}
           disabled={loading}
         />
       </FormField>

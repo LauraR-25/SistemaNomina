@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { AfiliacionLeyForm } from '../../components/conceptos-novedades-ley/AfiliacionLeyForm/index.js';
+import { ParametroAporteForm } from '../../components/conceptos-novedades-ley/ParametroAporteForm/index.js';
 import { TablaAfiliaciones } from '../../components/conceptos-novedades-ley/TablaAfiliaciones/index.js';
 import {
   Badge,
@@ -15,15 +16,11 @@ import {
   Toolbar,
 } from '../../components/common/index.js';
 import { useAuth } from '../../hooks/auth-rbac/useAuth.js';
-import { usePersonas } from '../../hooks/rrhh-contratos/usePersonas.js';
+import { useAportesLey } from '../../hooks/conceptos-novedades-ley/useAportesLey.js';
+import { useContratos } from '../../hooks/rrhh-contratos/useContratos.js';
 import { useNotificacion } from '../../hooks/ui/useNotificacion.js';
 import { useTablaControles } from '../../hooks/ui/useTablaControles.js';
-import {
-  actualizarAfiliacionLeyModelo,
-  agregarAfiliacionLeyModelo,
-  crearModeloAportesLeyPage,
-  eliminarAfiliacionLeyModelo,
-} from './aportesLeyPage.model.js';
+import { formatFecha } from '../../utils/formatters.js';
 import styles from './AportesLeyPage.module.css';
 
 const PESTANAS = [
@@ -35,31 +32,44 @@ const PESTANAS = [
 export function AportesLeyPage({ onNavegar }) {
   const { notificar } = useNotificacion();
   const { empresa } = useAuth();
-  const { personas, cargarPersonas } = usePersonas(empresa?.id);
-  const [modelo, setModelo] = useState(() => crearModeloAportesLeyPage());
+  const {
+    tiposAporte,
+    parametros,
+    afiliaciones,
+    cargando,
+    error,
+    cargarTodo,
+    crearParametro,
+    actualizarParametro,
+    crearAfiliacion,
+    actualizarAfiliacion,
+    eliminarAfiliacion,
+  } = useAportesLey(empresa?.id);
+  const { contratos, cargarContratos } = useContratos({ empresaId: empresa?.id });
   const [pestana, setPestana] = useState('tipos');
-  const [modal, setModal] = useState({ abierto: false, registro: null });
+  const [modal, setModal] = useState({ abierto: false, tipo: null, registro: null });
   const [confirmacion, setConfirmacion] = useState(null);
 
   useEffect(() => {
-    cargarPersonas();
-  }, [cargarPersonas]);
+    cargarTodo();
+    cargarContratos();
+  }, [cargarTodo, cargarContratos]);
 
   const esAfiliaciones = pestana === 'afiliaciones';
+  const esParametros = pestana === 'parametros';
 
   const filas = useMemo(() => {
-    if (pestana === 'afiliaciones') return modelo.afiliaciones;
-    if (pestana === 'parametros') return modelo.parametrosAporte;
-    return modelo.tiposAporte;
-  }, [modelo, pestana]);
+    if (esAfiliaciones) return afiliaciones;
+    if (esParametros) return parametros;
+    return tiposAporte;
+  }, [afiliaciones, parametros, tiposAporte, esAfiliaciones, esParametros]);
 
   const tabla = useTablaControles(filas, {
-    campos:
-      pestana === 'afiliaciones'
-        ? ['nro_afiliacion', 'persona_id', 'tipo_aporte_id', 'estado']
-        : pestana === 'parametros'
-          ? ['tipo', 'vigente_desde', 'porcentaje_empleado', 'porcentaje_patronal']
-          : ['codigo', 'nombre', 'activo'],
+    campos: esAfiliaciones
+      ? ['nro_afiliacion', 'persona_id', 'tipo_aporte_id', 'estado']
+      : esParametros
+        ? ['tipo', 'vigente_desde', 'porcentaje_empleado', 'porcentaje_patronal']
+        : ['codigo', 'nombre', 'activo'],
   });
 
   function cambiarPestana(id) {
@@ -68,124 +78,160 @@ export function AportesLeyPage({ onNavegar }) {
     tabla.setBusqueda('');
   }
 
-  function abrirNuevo() {
-    setModal({ abierto: true, registro: null });
+  function abrirNuevo(tipo) {
+    setModal({ abierto: true, tipo, registro: null });
   }
 
-  function abrirEditar(registro) {
-    setModal({ abierto: true, registro });
+  function abrirEditar(tipo, registro) {
+    setModal({ abierto: true, tipo, registro });
   }
 
   function cerrarModal() {
-    setModal({ abierto: false, registro: null });
+    setModal({ abierto: false, tipo: null, registro: null });
   }
 
-  function guardar(datos) {
-    if (modal.registro) {
-      setModelo((actual) =>
-        actualizarAfiliacionLeyModelo(actual, {
-          ...datos,
-          id: modal.registro.id,
-        })
-      );
-      cerrarModal();
+  async function guardar(datos) {
+    try {
+      if (modal.tipo === 'parametro') {
+        if (modal.registro) {
+          await actualizarParametro(modal.registro.id, datos);
+        } else {
+          await crearParametro(datos);
+        }
+      } else if (modal.registro) {
+        await actualizarAfiliacion(modal.registro.id, datos);
+      } else {
+        await crearAfiliacion(datos);
+      }
+
       notificar({
-        tipo: 'info',
-        titulo: 'Afiliación actualizada localmente',
-        mensaje: 'El endpoint de aportes de ley aún está pendiente.',
+        tipo: 'exito',
+        titulo: modal.registro ? 'Registro actualizado' : 'Registro creado',
+        mensaje: 'Los datos se guardaron en la base de datos.',
       });
-      return;
+      cerrarModal();
+    } catch (err) {
+      notificar({
+        tipo: 'error',
+        titulo: 'No se pudo guardar',
+        mensaje: err.message || 'Intenta nuevamente.',
+      });
     }
-
-    setModelo((actual) => agregarAfiliacionLeyModelo(actual, datos));
-    cerrarModal();
-    notificar({
-      tipo: 'info',
-      titulo: 'Afiliación registrada localmente',
-      mensaje: 'El endpoint de aportes de ley aún está pendiente.',
-    });
   }
 
-  function confirmarEliminacion() {
-    setModelo((actual) =>
-      eliminarAfiliacionLeyModelo(actual, confirmacion.id)
-    );
-    setConfirmacion(null);
-    notificar({
-      tipo: 'info',
-      titulo: 'Afiliación eliminada localmente',
-      mensaje: 'El endpoint de aportes de ley aún está pendiente.',
-    });
+  async function confirmarEliminacion() {
+    try {
+      await eliminarAfiliacion(confirmacion.id);
+      notificar({
+        tipo: 'exito',
+        titulo: 'Afiliación eliminada',
+        mensaje: 'El registro se eliminó de la base de datos.',
+      });
+    } catch (err) {
+      notificar({
+        tipo: 'error',
+        titulo: 'No se pudo eliminar',
+        mensaje: err.message || 'Intenta nuevamente.',
+      });
+    } finally {
+      setConfirmacion(null);
+    }
   }
 
-  const columnasCatalogo =
-    pestana === 'parametros'
-      ? [
-          {
-            key: 'tipo',
-            header: 'Aporte',
-            sortable: true,
-            render: (valor) => valor ?? '—',
+  const columnasCatalogo = esParametros
+    ? [
+        {
+          key: 'tipo',
+          header: 'Aporte',
+          sortable: true,
+          render: (valor, registro) => (
+            <div>
+              <strong>{valor ?? '—'}</strong>
+              {registro.es_global && (
+                <Badge variant="neutral" size="sm">
+                  Global
+                </Badge>
+              )}
+            </div>
+          ),
+        },
+        {
+          key: 'vigente_desde',
+          header: 'Vigente desde',
+          sortable: true,
+          render: (valor) => formatFecha(valor),
+        },
+        {
+          key: 'vigente_hasta',
+          header: 'Vigente hasta',
+          sortable: true,
+          render: (valor) => formatFecha(valor),
+        },
+        {
+          key: 'porcentaje_empleado',
+          header: 'Empleado',
+          align: 'right',
+          sortable: true,
+          render: (valor) => `${valor ?? 0}%`,
+        },
+        {
+          key: 'porcentaje_patronal',
+          header: 'Patronal',
+          align: 'right',
+          sortable: true,
+          render: (valor) => `${valor ?? 0}%`,
+        },
+        {
+          key: 'activo',
+          header: 'Estado',
+          sortable: true,
+          render: (valor) => (
+            <StatusBadge estado={valor ? 'ACTIVO' : 'BAJA'} size="sm" />
+          ),
+        },
+      ]
+    : [
+        {
+          key: 'codigo',
+          header: 'Código',
+          sortable: true,
+          render: (valor) => (
+            <Badge variant="accent" size="sm">
+              {valor ?? '—'}
+            </Badge>
+          ),
+        },
+        {
+          key: 'nombre',
+          header: 'Nombre',
+          sortable: true,
+        },
+        {
+          key: 'activo',
+          header: 'Estado',
+          sortable: true,
+          render: (valor) => (
+            <StatusBadge estado={valor ? 'ACTIVO' : 'BAJA'} size="sm" />
+          ),
+        },
+      ];
+
+  const accionesCatalogo = esParametros
+    ? (fila) =>
+        [
+          !fila.es_global && {
+            id: `editar-${fila.id}`,
+            label: 'Editar',
+            icon: 'edit',
+            onClick: () => abrirEditar('parametro', fila),
           },
-          {
-            key: 'vigente_desde',
-            header: 'Vigente desde',
-            sortable: true,
-            render: (valor) => valor ?? '—',
-          },
-          {
-            key: 'porcentaje_empleado',
-            header: 'Empleado',
-            align: 'right',
-            sortable: true,
-            render: (valor) => `${valor ?? 0}%`,
-          },
-          {
-            key: 'porcentaje_patronal',
-            header: 'Patronal',
-            align: 'right',
-            sortable: true,
-            render: (valor) => `${valor ?? 0}%`,
-          },
-          {
-            key: 'activo',
-            header: 'Estado',
-            sortable: true,
-            render: (valor) => (
-              <StatusBadge estado={valor ? 'ACTIVO' : 'BAJA'} size="sm" />
-            ),
-          },
-        ]
-      : [
-          {
-            key: 'codigo',
-            header: 'Código',
-            sortable: true,
-            render: (valor) => (
-              <Badge variant="accent" size="sm">
-                {valor ?? '—'}
-              </Badge>
-            ),
-          },
-          {
-            key: 'nombre',
-            header: 'Nombre',
-            sortable: true,
-          },
-          {
-            key: 'activo',
-            header: 'Estado',
-            sortable: true,
-            render: (valor) => (
-              <StatusBadge estado={valor ? 'ACTIVO' : 'BAJA'} size="sm" />
-            ),
-          },
-        ];
+        ].filter(Boolean)
+    : undefined;
 
   return (
     <div className={styles.pagina}>
       <PageHeader
-        titulo={modelo.titulo}
+        titulo="Aportes y Afiliaciones de Ley"
         descripcion="Administra tipos de aporte, parámetros vigentes y afiliaciones de ley del personal."
         breadcrumbs={[
           {
@@ -194,11 +240,15 @@ export function AportesLeyPage({ onNavegar }) {
           },
           { label: 'Aportes y afiliaciones de ley' },
         ]}
-        badge={{ etiqueta: 'Pendiente', variante: 'warning' }}
+        badge={{ etiqueta: 'Base de datos', variante: 'success' }}
         actions={
           esAfiliaciones ? (
-            <Button iconLeft="plus" onClick={abrirNuevo}>
+            <Button iconLeft="plus" onClick={() => abrirNuevo('afiliacion')}>
               Nueva afiliación
+            </Button>
+          ) : esParametros ? (
+            <Button iconLeft="plus" onClick={() => abrirNuevo('parametro')}>
+              Nuevo parámetro
             </Button>
           ) : undefined
         }
@@ -209,10 +259,10 @@ export function AportesLeyPage({ onNavegar }) {
           ...tab,
           badge:
             tab.id === 'afiliaciones'
-              ? modelo.afiliaciones.length
+              ? afiliaciones.length
               : tab.id === 'parametros'
-                ? modelo.parametrosAporte.length
-                : modelo.tiposAporte.length,
+                ? parametros.length
+                : tiposAporte.length,
         }))}
         activeId={pestana}
         onChange={cambiarPestana}
@@ -239,9 +289,12 @@ export function AportesLeyPage({ onNavegar }) {
         {esAfiliaciones ? (
           <TablaAfiliaciones
             filas={tabla.filasVisibles}
-            personas={personas}
-            tiposAporte={modelo.tiposAporte}
-            onEditar={abrirEditar}
+            contratos={contratos}
+            tiposAporte={tiposAporte}
+            loading={cargando}
+            error={error}
+            onRetry={cargarTodo}
+            onEditar={(registro) => abrirEditar('afiliacion', registro)}
             onEliminar={setConfirmacion}
             orden={{ key: tabla.orden.campo, dir: tabla.orden.direccion }}
             onSort={({ key }) => tabla.cambiarOrden(key)}
@@ -250,6 +303,10 @@ export function AportesLeyPage({ onNavegar }) {
           <DataTable
             datos={tabla.filasVisibles}
             columnas={columnasCatalogo}
+            loading={cargando}
+            error={error}
+            onRetry={cargarTodo}
+            rowActions={accionesCatalogo}
             orden={{ key: tabla.orden.campo, dir: tabla.orden.direccion }}
             onSort={({ key }) => tabla.cambiarOrden(key)}
             emptyTitle="Sin registros"
@@ -270,30 +327,46 @@ export function AportesLeyPage({ onNavegar }) {
       <Modal
         abierto={modal.abierto}
         onClose={cerrarModal}
-        titulo={modal.registro ? 'Editar afiliación' : 'Nueva afiliación'}
-        descripcion="El registro se guardará localmente hasta que el endpoint esté disponible."
+        titulo={
+          modal.tipo === 'parametro'
+            ? modal.registro
+              ? 'Editar parámetro'
+              : 'Nuevo parámetro'
+            : modal.registro
+              ? 'Editar afiliación'
+              : 'Nueva afiliación'
+        }
+        descripcion="Los datos se guardan directamente en la base de datos."
         size="lg"
       >
         <div className={styles.formulario}>
-          <Badge variant="warning" size="sm">
-            Endpoint pendiente
-          </Badge>
-          <AfiliacionLeyForm
-            key={modal.registro?.id ?? 'nueva'}
-            initialData={modal.registro ?? undefined}
-            personas={personas}
-            tiposAporte={modelo.tiposAporte}
-            onSubmit={guardar}
-            onCancel={cerrarModal}
-            submitLabel={modal.registro ? 'Guardar cambios' : 'Registrar afiliación'}
-          />
+          {modal.tipo === 'parametro' ? (
+            <ParametroAporteForm
+              key={modal.registro?.id ?? 'nuevo'}
+              initialData={modal.registro ?? undefined}
+              tiposAporte={tiposAporte}
+              onSubmit={guardar}
+              onCancel={cerrarModal}
+              submitLabel={modal.registro ? 'Guardar cambios' : 'Crear parámetro'}
+            />
+          ) : (
+            <AfiliacionLeyForm
+              key={modal.registro?.id ?? 'nueva'}
+              initialData={modal.registro ?? undefined}
+              contratos={contratos}
+              tiposAporte={tiposAporte}
+              onSubmit={guardar}
+              onCancel={cerrarModal}
+              submitLabel={modal.registro ? 'Guardar cambios' : 'Registrar afiliación'}
+            />
+          )}
         </div>
       </Modal>
 
       <ConfirmDialog
         abierto={Boolean(confirmacion)}
         titulo="¿Eliminar afiliación?"
-        mensaje="La afiliación se eliminará del listado local."
+        mensaje="La afiliación se eliminará de la base de datos."
         textoConfirmar="Eliminar"
         variante="peligro"
         onConfirmar={confirmarEliminacion}

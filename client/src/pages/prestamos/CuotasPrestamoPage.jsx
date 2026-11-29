@@ -1,8 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
-import { TablaCuotas } from '../../components/prestamos/TablaCuotas/index.js';
 import { ResumenPrestamo } from '../../components/prestamos/ResumenPrestamo/index.js';
+import { TablaCuotas } from '../../components/prestamos/TablaCuotas/index.js';
 import {
-  Badge,
   Button,
   ConfirmDialog,
   DateInput,
@@ -17,14 +16,11 @@ import {
   Toolbar,
 } from '../../components/common/index.js';
 import { useAuth } from '../../hooks/auth-rbac/useAuth.js';
+import { useCuotasPrestamo } from '../../hooks/prestamos/useCuotasPrestamo.js';
 import { usePrestamos } from '../../hooks/prestamos/usePrestamos.js';
 import { useNotificacion } from '../../hooks/ui/useNotificacion.js';
 import { useTablaControles } from '../../hooks/ui/useTablaControles.js';
-import {
-  actualizarCuotaModelo,
-  crearModeloCuotasPrestamoPage,
-  generarCuotasPrestamo,
-} from './cuotasPrestamoPage.model.js';
+import { crearModeloCuotasPrestamoPage } from './cuotasPrestamoPage.model.js';
 import styles from './CuotasPrestamoPage.module.css';
 
 const FILTROS_ESTADO = [
@@ -36,16 +32,10 @@ const FILTROS_ESTADO = [
 export function CuotasPrestamoPage({ onNavegar }) {
   const { notificar } = useNotificacion();
   const { empresa } = useAuth();
-  const {
-    prestamos,
-    loading,
-    error,
-    cargarPrestamos,
-  } = usePrestamos(empresa?.id);
-  const [modeloEstado, setModelo] = useState(() => ({
-    clave: null,
-    modelo: crearModeloCuotasPrestamoPage(),
-  }));
+  const { prestamos, loading: cargandoPrestamos, error: errorPrestamos, cargarPrestamos } =
+    usePrestamos(empresa?.id);
+  const { cuotas, loading: cargandoCuotas, error: errorCuotas, cargarCuotas, actualizarCuota } =
+    useCuotasPrestamo(empresa?.id);
   const [prestamoId, setPrestamoId] = useState(() =>
     sessionStorage.getItem('prestamoActivoId')
   );
@@ -57,33 +47,26 @@ export function CuotasPrestamoPage({ onNavegar }) {
     cargarPrestamos();
   }, [cargarPrestamos]);
 
-  const { prestamoActivo, prestamoIdValido } = useMemo(() => {
-    const prestamo =
-      prestamos.find(
-        (item) => String(item.id) === String(prestamoId)
-      ) ?? prestamos[0] ?? null;
-
-    return {
-      prestamoActivo: prestamo,
-      prestamoIdValido: prestamo ? String(prestamo.id) : prestamoId ?? '',
-    };
-  }, [prestamos, prestamoId]);
-
-  const clavePrestamo = prestamoActivo ? String(prestamoActivo.id) : '';
-  const cuotasGeneradas = useMemo(
-    () => generarCuotasPrestamo(prestamoActivo ?? {}),
-    [prestamoActivo]
+  const prestamoActivo = useMemo(
+    () =>
+      prestamos.find((item) => String(item.id) === String(prestamoId)) ??
+      prestamos[0] ??
+      null,
+    [prestamos, prestamoId]
   );
-  const modeloGenerado = useMemo(
-    () => crearModeloCuotasPrestamoPage(cuotasGeneradas),
-    [cuotasGeneradas]
+  const prestamoIdValido = prestamoActivo ? String(prestamoActivo.id) : '';
+
+  useEffect(() => {
+    if (prestamoIdValido) cargarCuotas(prestamoIdValido);
+  }, [prestamoIdValido, cargarCuotas]);
+
+  const modelo = useMemo(
+    () => crearModeloCuotasPrestamoPage(cuotas),
+    [cuotas]
   );
-  const modelo =
-    modeloEstado.clave === clavePrestamo ? modeloEstado.modelo : modeloGenerado;
 
   const registros = useMemo(() => {
     if (!filtroEstado) return modelo.cuotas;
-
     return modelo.cuotas.filter((cuota) => cuota.estado === filtroEstado);
   }, [filtroEstado, modelo.cuotas]);
 
@@ -102,7 +85,7 @@ export function CuotasPrestamoPage({ onNavegar }) {
     setCuotaEditada({
       id: cuota.id,
       fecha_vencimiento: cuota.fecha_vencimiento ?? '',
-      monto_cuota: cuota.monto_cuota ?? cuota.monto ?? 0,
+      monto_cuota: cuota.monto_cuota ?? 0,
     });
   }
 
@@ -110,63 +93,53 @@ export function CuotasPrestamoPage({ onNavegar }) {
     setCuotaEditada(null);
   }
 
-  function aplicarCambios(transformar) {
-    setModelo((actual) => ({
-      clave: clavePrestamo,
-      modelo: transformar(
-        actual.clave === clavePrestamo ? actual.modelo : modeloGenerado
-      ),
-    }));
+  async function guardarCuota() {
+    try {
+      await actualizarCuota(
+        cuotaEditada.id,
+        {
+          fecha_vencimiento: cuotaEditada.fecha_vencimiento,
+          monto_cuota: Number(cuotaEditada.monto_cuota),
+        },
+        prestamoIdValido
+      );
+      notificar({
+        tipo: 'exito',
+        titulo: 'Cuota actualizada',
+        mensaje: 'Los cambios se guardaron en la base de datos.',
+      });
+      cerrarModal();
+    } catch (err) {
+      notificar({
+        tipo: 'error',
+        titulo: 'No se pudo guardar',
+        mensaje: err.message || 'Intenta nuevamente.',
+      });
+    }
   }
 
-  function guardarCuota() {
-    const monto = Number(cuotaEditada.monto_cuota);
-    aplicarCambios((actual) =>
-      actualizarCuotaModelo(actual, cuotaEditada.id, {
-        fecha_vencimiento: cuotaEditada.fecha_vencimiento,
-        monto_cuota: monto,
-        monto,
-      })
-    );
-    cerrarModal();
-    notificar({
-      tipo: 'info',
-      titulo: 'Cuota actualizada localmente',
-      mensaje: 'El endpoint de cuotas aún está pendiente.',
-    });
-  }
-
-  function descontarCuota(cuota) {
-    aplicarCambios((actual) =>
-      actualizarCuotaModelo(actual, cuota.id, {
-        estado: 'DESCONTADA',
-        monto_descontado: cuota.monto_cuota ?? cuota.monto ?? 0,
-      })
-    );
-    notificar({
-      tipo: 'info',
-      titulo: 'Cuota marcada como descontada',
-      mensaje: 'El cambio se registró localmente.',
-    });
-  }
-
-  function confirmarCondonacion() {
-    aplicarCambios((actual) =>
-      actualizarCuotaModelo(actual, confirmacion.id, {
-        estado: 'CONDONADA',
-      })
-    );
-    setConfirmacion(null);
-    notificar({
-      tipo: 'info',
-      titulo: 'Cuota condonada localmente',
-      mensaje: 'El cambio se registró localmente.',
-    });
+  async function confirmarCondonacion() {
+    try {
+      await actualizarCuota(confirmacion.id, { estado: 'CONDONADA' }, prestamoIdValido);
+      notificar({
+        tipo: 'exito',
+        titulo: 'Cuota condonada',
+        mensaje: 'El estado se actualizó en la base de datos.',
+      });
+    } catch (err) {
+      notificar({
+        tipo: 'error',
+        titulo: 'No se pudo condonar',
+        mensaje: err.message || 'Intenta nuevamente.',
+      });
+    } finally {
+      setConfirmacion(null);
+    }
   }
 
   const opcionesPrestamos = prestamos.map((prestamo) => ({
     value: String(prestamo.id),
-    label: `Préstamo #${prestamo.id} · ${prestamo.persona?.primer_nombre ?? ''} ${
+    label: `Préstamo #${String(prestamo.id).slice(0, 8)} · ${prestamo.persona?.primer_nombre ?? ''} ${
       prestamo.persona?.primer_apellido ?? ''
     }`.trim(),
   }));
@@ -183,14 +156,14 @@ export function CuotasPrestamoPage({ onNavegar }) {
           },
           { label: 'Cuotas' },
         ]}
-        badge={{ etiqueta: 'Pendiente', variante: 'warning' }}
+        badge={{ etiqueta: 'Base de datos', variante: 'success' }}
       />
 
       <div className={styles.resumen}>
         <ResumenPrestamo
           prestamo={prestamoActivo ?? {}}
           cuotas={modelo.cuotas}
-          loading={loading}
+          loading={cargandoPrestamos || cargandoCuotas}
         />
         <SummaryBar
           titulo="Resumen del cronograma"
@@ -237,11 +210,10 @@ export function CuotasPrestamoPage({ onNavegar }) {
         <TablaCuotas
           filas={tabla.filasVisibles}
           moneda={prestamoActivo?.moneda_codigo ?? 'VES'}
-          loading={loading}
-          error={error}
-          onRetry={cargarPrestamos}
+          loading={cargandoCuotas}
+          error={errorCuotas || errorPrestamos}
+          onRetry={() => cargarCuotas(prestamoIdValido)}
           onEditar={abrirEditar}
-          onDescontar={descontarCuota}
           onCondonar={setConfirmacion}
           orden={{ key: tabla.orden.campo, dir: tabla.orden.direccion }}
           onSort={({ key }) => tabla.cambiarOrden(key)}
@@ -260,14 +232,11 @@ export function CuotasPrestamoPage({ onNavegar }) {
         abierto={Boolean(cuotaEditada)}
         onClose={cerrarModal}
         titulo="Editar cuota"
-        descripcion="El ajuste se guardará localmente hasta que el endpoint esté disponible."
+        descripcion="Los cambios se guardan directamente en la base de datos."
         size="sm"
       >
         {cuotaEditada && (
           <div className={styles.formulario}>
-            <Badge variant="warning" size="sm">
-              Endpoint pendiente
-            </Badge>
             <FormField label="Fecha de vencimiento">
               <DateInput
                 name="fecha_vencimiento"
@@ -284,7 +253,7 @@ export function CuotasPrestamoPage({ onNavegar }) {
               <Input
                 name="monto_cuota"
                 type="number"
-                min="0"
+                min="0.01"
                 step="0.01"
                 value={cuotaEditada.monto_cuota}
                 onChange={(evento) =>
@@ -308,7 +277,7 @@ export function CuotasPrestamoPage({ onNavegar }) {
       <ConfirmDialog
         abierto={Boolean(confirmacion)}
         titulo="¿Condonar cuota?"
-        mensaje="La cuota se marcará como condonada en el cronograma local."
+        mensaje="La cuota se marcará como condonada en la base de datos."
         textoConfirmar="Condonar"
         variante="peligro"
         onConfirmar={confirmarCondonacion}

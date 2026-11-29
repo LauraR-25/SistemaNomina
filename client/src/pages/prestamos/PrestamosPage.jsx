@@ -1,8 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
-import { TablaPrestamos } from '../../components/prestamos/TablaPrestamos/index.js';
 import { PrestamoForm } from '../../components/prestamos/PrestamoForm/index.js';
+import { TablaPrestamos } from '../../components/prestamos/TablaPrestamos/index.js';
 import {
-  Badge,
   Button,
   ConfirmDialog,
   Modal,
@@ -14,16 +13,10 @@ import {
 } from '../../components/common/index.js';
 import { useAuth } from '../../hooks/auth-rbac/useAuth.js';
 import { useConceptos } from '../../hooks/conceptos-novedades-ley/useConceptos.js';
-import { usePersonas } from '../../hooks/rrhh-contratos/usePersonas.js';
 import { usePrestamos } from '../../hooks/prestamos/usePrestamos.js';
+import { useContratos } from '../../hooks/rrhh-contratos/useContratos.js';
 import { useNotificacion } from '../../hooks/ui/useNotificacion.js';
 import { useTablaControles } from '../../hooks/ui/useTablaControles.js';
-import {
-  anularPrestamoModelo,
-  actualizarPrestamoModelo,
-  agregarPrestamoModelo,
-  crearModeloPrestamosPage,
-} from './prestamosPage.model.js';
 import styles from './PrestamosPage.module.css';
 
 const FILTROS_ESTADO = [
@@ -36,94 +29,72 @@ const FILTROS_ESTADO = [
 export function PrestamosPage({ onNavegar }) {
   const { notificar } = useNotificacion();
   const { empresa } = useAuth();
-  const {
-    prestamos,
-    loading,
-    error,
-    cargarPrestamos,
-  } = usePrestamos(empresa?.id);
-  const { personas, cargarPersonas } = usePersonas(empresa?.id);
+  const { prestamos, loading, error, cargarPrestamos, crearPrestamo, anularPrestamo } =
+    usePrestamos(empresa?.id);
+  const { contratos, cargarContratos } = useContratos({ empresaId: empresa?.id });
   const { conceptos, cargarConceptos } = useConceptos(empresa?.id);
-  const [modelo, setModelo] = useState(() => crearModeloPrestamosPage());
   const [filtroEstado, setFiltroEstado] = useState('');
-  const [modal, setModal] = useState({ abierto: false, registro: null });
+  const [modal, setModal] = useState({ abierto: false });
   const [confirmacion, setConfirmacion] = useState(null);
 
   useEffect(() => {
     cargarPrestamos();
-    cargarPersonas();
+    cargarContratos();
     cargarConceptos();
-  }, [cargarPrestamos, cargarPersonas, cargarConceptos]);
-
-  const fuentePrestamos =
-    modelo.prestamos.length > 0 ? modelo.prestamos : prestamos;
+  }, [cargarPrestamos, cargarContratos, cargarConceptos]);
 
   const registros = useMemo(() => {
-    if (!filtroEstado) return fuentePrestamos;
-
-    return fuentePrestamos.filter(
-      (prestamo) => prestamo.estado === filtroEstado
-    );
-  }, [filtroEstado, fuentePrestamos]);
+    if (!filtroEstado) return prestamos;
+    return prestamos.filter((prestamo) => prestamo.estado === filtroEstado);
+  }, [filtroEstado, prestamos]);
 
   const tabla = useTablaControles(registros, {
-    campos: [
-      'persona_id',
-      'monto_aprobado',
-      'modalidad_descuento',
-      'nro_cuotas',
-      'estado',
-    ],
+    campos: ['persona_id', 'monto_aprobado', 'modalidad_descuento', 'nro_cuotas', 'estado'],
   });
 
-  async function recargar() {
-    setModelo((actual) => ({ ...actual, prestamos: [] }));
-    await cargarPrestamos();
-  }
-
   function abrirNuevo() {
-    setModal({ abierto: true, registro: null });
-  }
-
-  function abrirEditar(registro) {
-    setModal({ abierto: true, registro });
+    setModal({ abierto: true });
   }
 
   function cerrarModal() {
-    setModal({ abierto: false, registro: null });
+    setModal({ abierto: false });
   }
 
-  function guardar(datos) {
-    if (modal.registro) {
-      setModelo((actual) =>
-        actualizarPrestamoModelo(actual, { ...datos, id: modal.registro.id })
-      );
-      cerrarModal();
+  async function guardar(datos) {
+    try {
+      await crearPrestamo(datos);
       notificar({
-        tipo: 'info',
-        titulo: 'Préstamo actualizado localmente',
-        mensaje: 'El endpoint para actualizar préstamos aún está pendiente.',
+        tipo: 'exito',
+        titulo: 'Préstamo registrado',
+        mensaje: 'El préstamo y sus cuotas se guardaron en la base de datos.',
       });
-      return;
+      cerrarModal();
+    } catch (err) {
+      notificar({
+        tipo: 'error',
+        titulo: 'No se pudo guardar',
+        mensaje: err.message || 'Intenta nuevamente.',
+      });
     }
-
-    setModelo((actual) => agregarPrestamoModelo(actual, datos));
-    cerrarModal();
-    notificar({
-      tipo: 'info',
-      titulo: 'Préstamo registrado localmente',
-      mensaje: 'El endpoint para registrar préstamos aún está pendiente.',
-    });
   }
 
-  function confirmarAnulacion() {
-    setModelo((actual) => anularPrestamoModelo(actual, confirmacion.id));
-    setConfirmacion(null);
-    notificar({
-      tipo: 'info',
-      titulo: 'Préstamo anulado localmente',
-      mensaje: 'El endpoint para anular préstamos aún está pendiente.',
-    });
+  async function confirmarAnulacion() {
+    try {
+      await anularPrestamo(confirmacion.id);
+      notificar({
+        tipo: 'exito',
+        titulo: 'Préstamo anulado',
+        mensaje: 'El estado se actualizó en la base de datos.',
+      });
+    } catch (err) {
+      notificar({
+        tipo: 'error',
+        titulo: 'No se pudo anular',
+        mensaje: err.message || 'Intenta nuevamente.',
+      });
+    } finally {
+      setConfirmacion(null);
+    }
   }
 
   function verCuotas(prestamo) {
@@ -134,7 +105,7 @@ export function PrestamosPage({ onNavegar }) {
   return (
     <div className={styles.pagina}>
       <PageHeader
-        titulo={modelo.titulo}
+        titulo="Préstamos"
         descripcion="Solicita, controla y da seguimiento a los préstamos del personal."
         breadcrumbs={[
           {
@@ -143,10 +114,7 @@ export function PrestamosPage({ onNavegar }) {
           },
           { label: 'Préstamos' },
         ]}
-        badge={{
-          etiqueta: `${registros.length} registros`,
-          variante: 'neutral',
-        }}
+        badge={{ etiqueta: `${registros.length} registros`, variante: 'neutral' }}
         actions={
           <Button iconLeft="plus" onClick={abrirNuevo}>
             Nuevo préstamo
@@ -178,11 +146,10 @@ export function PrestamosPage({ onNavegar }) {
       <div className={styles.contenido}>
         <TablaPrestamos
           filas={tabla.filasVisibles}
-          personas={personas}
+          contratos={contratos}
           loading={loading}
           error={error}
-          onRetry={recargar}
-          onEditar={abrirEditar}
+          onRetry={cargarPrestamos}
           onEliminar={setConfirmacion}
           onVerCuotas={verCuotas}
           orden={{ key: tabla.orden.campo, dir: tabla.orden.direccion }}
@@ -201,22 +168,17 @@ export function PrestamosPage({ onNavegar }) {
       <Modal
         abierto={modal.abierto}
         onClose={cerrarModal}
-        titulo={modal.registro ? 'Editar préstamo' : 'Nuevo préstamo'}
-        descripcion="El registro se guardará localmente hasta que el endpoint esté disponible."
+        titulo="Nuevo préstamo"
+        descripcion="El préstamo se guarda directamente en la base de datos y genera sus cuotas."
         size="lg"
       >
         <div className={styles.formulario}>
-          <Badge variant="warning" size="sm">
-            Endpoint pendiente
-          </Badge>
           <PrestamoForm
-            key={modal.registro?.id ?? 'nuevo'}
-            initialData={modal.registro ?? undefined}
-            personas={personas}
+            contratos={contratos}
             conceptos={conceptos}
             onSubmit={guardar}
             onCancel={cerrarModal}
-            submitLabel={modal.registro ? 'Guardar cambios' : 'Registrar préstamo'}
+            submitLabel="Registrar préstamo"
           />
         </div>
       </Modal>
@@ -224,7 +186,7 @@ export function PrestamosPage({ onNavegar }) {
       <ConfirmDialog
         abierto={Boolean(confirmacion)}
         titulo="¿Anular préstamo?"
-        mensaje="El préstamo se marcará como anulado en el listado local."
+        mensaje="El préstamo se marcará como anulado en la base de datos."
         textoConfirmar="Anular"
         variante="peligro"
         onConfirmar={confirmarAnulacion}

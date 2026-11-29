@@ -2,7 +2,6 @@ import { useEffect, useMemo, useState } from 'react';
 import { NovedadForm } from '../../components/conceptos-novedades-ley/NovedadForm/index.js';
 import { TablaNovedades } from '../../components/conceptos-novedades-ley/TablaNovedades/index.js';
 import {
-  Badge,
   Button,
   ConfirmDialog,
   Modal,
@@ -16,16 +15,9 @@ import { useAuth } from '../../hooks/auth-rbac/useAuth.js';
 import { useConceptos } from '../../hooks/conceptos-novedades-ley/useConceptos.js';
 import { useNovedades } from '../../hooks/conceptos-novedades-ley/useNovedades.js';
 import { usePeriodos } from '../../hooks/nomina-recibos/usePeriodos.js';
-import { usePersonas } from '../../hooks/rrhh-contratos/usePersonas.js';
+import { useContratos } from '../../hooks/rrhh-contratos/useContratos.js';
 import { useNotificacion } from '../../hooks/ui/useNotificacion.js';
 import { useTablaControles } from '../../hooks/ui/useTablaControles.js';
-import {
-  actualizarNovedadModelo,
-  agregarNovedadModelo,
-  cambiarEstadoNovedadModelo,
-  crearModeloNovedadesPage,
-  eliminarNovedadModelo,
-} from './novedadesPage.model.js';
 import styles from './NovedadesPage.module.css';
 
 const FILTROS_ESTADO = [
@@ -38,40 +30,37 @@ const FILTROS_ESTADO = [
 export function NovedadesPage({ onNavegar }) {
   const { notificar } = useNotificacion();
   const { empresa } = useAuth();
-  const { novedades: novedadesLocales, agregarNovedad } = useNovedades();
-  const { personas, cargarPersonas } = usePersonas(empresa?.id);
+  const {
+    novedades,
+    loading,
+    error,
+    cargarNovedades,
+    agregarNovedad,
+    actualizarNovedad,
+    cambiarEstadoNovedad,
+    eliminarNovedad,
+  } = useNovedades();
+  const { contratos, cargarContratos } = useContratos({ empresaId: empresa?.id });
   const { conceptos, cargarConceptos } = useConceptos(empresa?.id);
   const { periodos, cargarPeriodos } = usePeriodos(empresa?.id);
-  const [modelo, setModelo] = useState(() => crearModeloNovedadesPage());
   const [filtroEstado, setFiltroEstado] = useState('');
   const [modal, setModal] = useState({ abierto: false, registro: null });
   const [confirmacion, setConfirmacion] = useState(null);
 
   useEffect(() => {
-    cargarPersonas();
+    cargarContratos();
     cargarConceptos();
     cargarPeriodos();
-  }, [cargarPersonas, cargarConceptos, cargarPeriodos]);
-
-  const fuenteNovedades =
-    modelo.novedades.length > 0 ? modelo.novedades : novedadesLocales;
+    cargarNovedades();
+  }, [cargarContratos, cargarConceptos, cargarPeriodos, cargarNovedades]);
 
   const registros = useMemo(() => {
-    if (!filtroEstado) return fuenteNovedades;
-
-    return fuenteNovedades.filter(
-      (novedad) => novedad.estado === filtroEstado
-    );
-  }, [filtroEstado, fuenteNovedades]);
+    if (!filtroEstado) return novedades;
+    return novedades.filter((novedad) => novedad.estado === filtroEstado);
+  }, [filtroEstado, novedades]);
 
   const tabla = useTablaControles(registros, {
-    campos: [
-      'persona_id',
-      'concepto_id',
-      'periodo_id',
-      'observacion',
-      'estado',
-    ],
+    campos: ['persona_id', 'concepto_id', 'periodo_id', 'observacion', 'estado'],
   });
 
   function abrirNuevo() {
@@ -86,55 +75,73 @@ export function NovedadesPage({ onNavegar }) {
     setModal({ abierto: false, registro: null });
   }
 
-  function guardar(datos) {
-    if (modal.registro) {
-      setModelo((actual) =>
-        actualizarNovedadModelo(actual, { ...datos, id: modal.registro.id })
-      );
+  async function guardar(datos) {
+    try {
+      if (modal.registro) {
+        await actualizarNovedad(modal.registro.id, datos);
+        notificar({
+          tipo: 'exito',
+          titulo: 'Novedad actualizada',
+          mensaje: 'Los cambios se guardaron en la base de datos.',
+        });
+      } else {
+        await agregarNovedad(datos);
+        notificar({
+          tipo: 'exito',
+          titulo: 'Novedad registrada',
+          mensaje: 'La novedad quedó en estado PENDIENTE.',
+        });
+      }
       cerrarModal();
+    } catch (err) {
       notificar({
-        tipo: 'info',
-        titulo: 'Edición local',
-        mensaje: 'El endpoint de novedades aún está pendiente.',
+        tipo: 'error',
+        titulo: 'No se pudo guardar',
+        mensaje: err.message || 'Intenta nuevamente.',
       });
-      return;
     }
-
-    setModelo((actual) => agregarNovedadModelo(actual, datos));
-    agregarNovedad(datos);
-    cerrarModal();
-    notificar({
-      tipo: 'info',
-      titulo: 'Novedad registrada localmente',
-      mensaje: 'El endpoint de novedades aún está pendiente.',
-    });
   }
 
-  function cambiarEstado(registro, estado) {
-    setModelo((actual) =>
-      cambiarEstadoNovedadModelo(actual, registro.id, estado)
-    );
-    notificar({
-      tipo: 'info',
-      titulo: `Novedad ${estado.toLowerCase()}`,
-      mensaje: 'El cambio se registró localmente.',
-    });
+  async function cambiarEstado(registro, estado) {
+    try {
+      await cambiarEstadoNovedad(registro.id, estado);
+      notificar({
+        tipo: 'exito',
+        titulo: `Novedad ${estado.toLowerCase()}`,
+        mensaje: 'El estado se actualizó correctamente.',
+      });
+    } catch (err) {
+      notificar({
+        tipo: 'error',
+        titulo: 'No se pudo cambiar el estado',
+        mensaje: err.message || 'Intenta nuevamente.',
+      });
+    }
   }
 
-  function confirmarEliminacion() {
-    setModelo((actual) => eliminarNovedadModelo(actual, confirmacion.id));
-    setConfirmacion(null);
-    notificar({
-      tipo: 'info',
-      titulo: 'Novedad eliminada localmente',
-      mensaje: 'El endpoint de novedades aún está pendiente.',
-    });
+  async function confirmarEliminacion() {
+    try {
+      await eliminarNovedad(confirmacion.id);
+      notificar({
+        tipo: 'exito',
+        titulo: 'Novedad eliminada',
+        mensaje: 'El registro se eliminó de la base de datos.',
+      });
+    } catch (err) {
+      notificar({
+        tipo: 'error',
+        titulo: 'No se pudo eliminar',
+        mensaje: err.message || 'Intenta nuevamente.',
+      });
+    } finally {
+      setConfirmacion(null);
+    }
   }
 
   return (
     <div className={styles.pagina}>
       <PageHeader
-        titulo={modelo.titulo}
+        titulo="Novedades de nómina"
         descripcion="Registra y aprueba novedades salariales asociadas a conceptos y períodos."
         breadcrumbs={[
           {
@@ -143,7 +150,7 @@ export function NovedadesPage({ onNavegar }) {
           },
           { label: 'Novedades' },
         ]}
-        badge={{ etiqueta: 'Pendiente', variante: 'warning' }}
+        badge={{ etiqueta: 'Base de datos', variante: 'success' }}
         actions={
           <Button iconLeft="plus" onClick={abrirNuevo}>
             Nueva novedad
@@ -175,12 +182,16 @@ export function NovedadesPage({ onNavegar }) {
       <div className={styles.contenido}>
         <TablaNovedades
           filas={tabla.filasVisibles}
-          personas={personas}
+          personas={contratos}
           conceptos={conceptos}
           periodos={periodos}
+          loading={loading}
+          error={error}
+          onRetry={cargarNovedades}
           onEditar={abrirEditar}
           onEliminar={setConfirmacion}
           onAprobar={(registro) => cambiarEstado(registro, 'APROBADA')}
+          onRechazar={(registro) => cambiarEstado(registro, 'RECHAZADA')}
           orden={{ key: tabla.orden.campo, dir: tabla.orden.direccion }}
           onSort={({ key }) => tabla.cambiarOrden(key)}
         />
@@ -198,17 +209,14 @@ export function NovedadesPage({ onNavegar }) {
         abierto={modal.abierto}
         onClose={cerrarModal}
         titulo={modal.registro ? 'Editar novedad' : 'Nueva novedad'}
-        descripcion="El registro se guardará localmente hasta que el endpoint esté disponible."
+        descripcion="Los datos se guardan directamente en la base de datos."
         size="lg"
       >
         <div className={styles.formulario}>
-          <Badge variant="warning" size="sm">
-            Endpoint pendiente
-          </Badge>
           <NovedadForm
             key={modal.registro?.id ?? 'nueva'}
             initialData={modal.registro ?? undefined}
-            personas={personas}
+            contratos={contratos}
             conceptos={conceptos}
             periodos={periodos}
             onSubmit={guardar}
@@ -221,7 +229,7 @@ export function NovedadesPage({ onNavegar }) {
       <ConfirmDialog
         abierto={Boolean(confirmacion)}
         titulo="¿Eliminar novedad?"
-        mensaje="La novedad se eliminará del listado local."
+        mensaje="La novedad se eliminará de la base de datos."
         textoConfirmar="Eliminar"
         variante="peligro"
         onConfirmar={confirmarEliminacion}

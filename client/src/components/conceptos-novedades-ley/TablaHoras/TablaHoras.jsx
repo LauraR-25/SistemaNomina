@@ -1,7 +1,11 @@
 import { DataTable } from '../../common/data/DataTable/index.js';
 import { Badge } from '../../common/ui/Badge/index.js';
 import { StatusBadge } from '../../common/ui/StatusBadge/index.js';
-import { formatFecha, formatNumero } from '../../../utils/formatters.js';
+import {
+  etiquetaPeriodo,
+  formatFecha,
+  formatNumero,
+} from '../../../utils/formatters.js';
 import styles from './TablaHoras.module.css';
 
 function nombrePersona(persona) {
@@ -39,7 +43,16 @@ export function TablaHoras({
       header: 'Persona',
       sortable: true,
       render: (valor, registro) => {
-        const persona = registro.persona ?? buscar(personas, valor);
+        const persona =
+          registro.persona ??
+          buscar(personas, valor) ??
+          (registro.primer_nombre || registro.cedula
+            ? {
+                primer_nombre: registro.primer_nombre,
+                primer_apellido: registro.primer_apellido,
+                cedula: registro.cedula,
+              }
+            : null);
 
         return (
           <div className={styles.identificador}>
@@ -88,7 +101,7 @@ export function TablaHoras({
       header: 'Período',
       sortable: true,
       render: (valor, registro) =>
-        registro.periodo?.nombre ?? buscar(periodos, valor)?.nombre ?? valor ?? '—',
+        etiquetaPeriodo(registro.periodo ?? buscar(periodos, valor)),
     },
     {
       key: 'estado',
@@ -126,13 +139,15 @@ export function TablaHoras({
               danger: true,
               onClick: () => onRechazar(fila),
             },
-          onEditar && {
-            id: `editar-${fila.id}`,
-            label: 'Editar',
-            icon: 'edit',
-            onClick: () => onEditar(fila),
-          },
-          onEliminar && {
+          ['PENDIENTE', 'RECHAZADO'].includes(fila.estado) &&
+            onEditar && {
+              id: `editar-${fila.id}`,
+              label: 'Editar',
+              icon: 'edit',
+              onClick: () => onEditar(fila),
+            },
+          ['PENDIENTE', 'RECHAZADO'].includes(fila.estado) &&
+            onEliminar && {
             id: `eliminar-${fila.id}`,
             label: 'Eliminar',
             icon: 'trash',

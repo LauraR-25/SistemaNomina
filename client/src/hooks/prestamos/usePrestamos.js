@@ -1,7 +1,17 @@
-import { useState, useCallback } from 'react';
-import { api } from '../../services/api.js';
+import { useCallback, useMemo, useState } from 'react';
+import { get, patch, post } from '../../services/api.js';
+
+function headersEmpresa(empresaId) {
+  return empresaId ? { 'x-empresa-id': String(empresaId) } : undefined;
+}
+
+function resolver(respuesta, mensaje) {
+  if (!respuesta?.ok) throw new Error(respuesta?.message || mensaje);
+  return respuesta.data;
+}
 
 export function usePrestamos(empresaId) {
+  const headers = useMemo(() => headersEmpresa(empresaId), [empresaId]);
   const [prestamos, setPrestamos] = useState([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
@@ -9,29 +19,41 @@ export function usePrestamos(empresaId) {
   const cargarPrestamos = useCallback(async () => {
     setLoading(true);
     setError(null);
-
     try {
-      const query = empresaId ? `?empresaId=${encodeURIComponent(empresaId)}` : '';
-      const res = await api.get(`/prestamos${query}`);
-      if (!res.ok) {
-        setError(res.message || 'Error al cargar los préstamos.');
-        setPrestamos([]);
-        return;
-      }
-      setPrestamos(Array.isArray(res.data) ? res.data : []);
-    } catch {
-      setError('Error al cargar los préstamos.');
+      const datos = resolver(await get('/prestamos', headers), 'Error al cargar los préstamos.');
+      setPrestamos(Array.isArray(datos) ? datos : []);
+      return datos;
+    } catch (err) {
+      setError(err.message || 'Error al cargar los préstamos.');
       setPrestamos([]);
+      return [];
     } finally {
       setLoading(false);
     }
-  }, [empresaId]);
+  }, [headers]);
+
+  const crearPrestamo = useCallback(async (datos) => {
+    const creado = resolver(await post('/prestamos', datos, headers), 'No fue posible registrar el préstamo.');
+    await cargarPrestamos();
+    return creado;
+  }, [cargarPrestamos, headers]);
+
+  const anularPrestamo = useCallback(async (id) => {
+    const anulado = resolver(
+      await patch(`/prestamos/${id}`, { estado: 'ANULADO' }, headers),
+      'No fue posible anular el préstamo.'
+    );
+    await cargarPrestamos();
+    return anulado;
+  }, [cargarPrestamos, headers]);
 
   return {
     prestamos,
     loading,
     error,
     cargarPrestamos,
+    crearPrestamo,
+    anularPrestamo,
   };
 }
 

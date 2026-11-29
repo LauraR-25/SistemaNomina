@@ -23,7 +23,7 @@ function nombrePersona(persona) {
 export function TablaPrestamos({
   datos = [],
   filas,
-  personas = [],
+  contratos = [],
   loading = false,
   error = null,
   onRetry,
@@ -36,9 +36,19 @@ export function TablaPrestamos({
   const registros = filas ?? datos;
 
   function personaDe(prestamo) {
+    const contrato = contratos.find(
+      (item) => String(item.id) === String(prestamo.contrato_id)
+    );
     return (
       prestamo.persona ??
-      personas.find((persona) => String(persona.id) === String(prestamo.persona_id))
+      contrato?.persona ??
+      (prestamo.primer_nombre || prestamo.cedula
+        ? {
+            primer_nombre: prestamo.primer_nombre,
+            primer_apellido: prestamo.primer_apellido,
+            cedula: prestamo.cedula,
+          }
+        : null)
     );
   }
 

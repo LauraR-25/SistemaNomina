@@ -2,7 +2,6 @@ import { useEffect, useMemo, useState } from 'react';
 import { HorasForm } from '../../components/conceptos-novedades-ley/HorasForm/index.js';
 import { TablaHoras } from '../../components/conceptos-novedades-ley/TablaHoras/index.js';
 import {
-  Badge,
   Button,
   ConfirmDialog,
   Modal,
@@ -16,17 +15,10 @@ import {
 import { useAuth } from '../../hooks/auth-rbac/useAuth.js';
 import { useHoras } from '../../hooks/conceptos-novedades-ley/useHoras.js';
 import { usePeriodos } from '../../hooks/nomina-recibos/usePeriodos.js';
-import { usePersonas } from '../../hooks/rrhh-contratos/usePersonas.js';
+import { useContratos } from '../../hooks/rrhh-contratos/useContratos.js';
 import { useNotificacion } from '../../hooks/ui/useNotificacion.js';
 import { useTablaControles } from '../../hooks/ui/useTablaControles.js';
 import { formatNumero } from '../../utils/formatters.js';
-import {
-  actualizarRegistroHorasModelo,
-  agregarRegistroHorasModelo,
-  cambiarEstadoHoraModelo,
-  crearModeloRegistroHorasPage,
-  eliminarRegistroHorasModelo,
-} from './registroHorasPage.model.js';
 import styles from './RegistroHorasPage.module.css';
 
 const FILTROS_ESTADO = [
@@ -39,53 +31,55 @@ const FILTROS_ESTADO = [
 export function RegistroHorasPage({ onNavegar }) {
   const { notificar } = useNotificacion();
   const { empresa } = useAuth();
-  const { horas: horasLocales, registrarHora } = useHoras();
-  const { personas, cargarPersonas } = usePersonas(empresa?.id);
+  const {
+    horas,
+    loading,
+    error,
+    cargarHoras,
+    registrarHora,
+    actualizarHora,
+    cambiarEstadoHora,
+    eliminarHora,
+  } = useHoras();
+  const { contratos, cargarContratos } = useContratos({ empresaId: empresa?.id });
   const { periodos, cargarPeriodos } = usePeriodos(empresa?.id);
-  const [modelo, setModelo] = useState(() => crearModeloRegistroHorasPage());
   const [filtroEstado, setFiltroEstado] = useState('');
   const [modal, setModal] = useState({ abierto: false, registro: null });
   const [confirmacion, setConfirmacion] = useState(null);
 
   useEffect(() => {
-    cargarPersonas();
+    cargarContratos();
     cargarPeriodos();
-  }, [cargarPersonas, cargarPeriodos]);
-
-  const fuenteRegistros =
-    modelo.registros.length > 0 ? modelo.registros : horasLocales;
+    cargarHoras();
+  }, [cargarContratos, cargarPeriodos, cargarHoras]);
 
   const registros = useMemo(() => {
-    if (!filtroEstado) return fuenteRegistros;
-
-    return fuenteRegistros.filter(
-      (registro) => registro.estado === filtroEstado
-    );
-  }, [filtroEstado, fuenteRegistros]);
+    if (!filtroEstado) return horas;
+    return horas.filter((registro) => registro.estado === filtroEstado);
+  }, [filtroEstado, horas]);
 
   const totales = useMemo(
     () => ({
-      ORDINARIA: fuenteRegistros.reduce(
+      ORDINARIA: horas.reduce(
         (suma, registro) =>
           registro.tipo_hora === 'ORDINARIA'
             ? suma + Number(registro.horas ?? registro.cantidad ?? 0)
             : suma,
         0
       ),
-      EXTRA: fuenteRegistros.reduce(
+      EXTRA: horas.reduce(
         (suma, registro) =>
           registro.tipo_hora === 'EXTRA'
             ? suma + Number(registro.horas ?? registro.cantidad ?? 0)
             : suma,
         0
       ),
-      total: fuenteRegistros.reduce(
-        (suma, registro) =>
-          suma + Number(registro.horas ?? registro.cantidad ?? 0),
+      total: horas.reduce(
+        (suma, registro) => suma + Number(registro.horas ?? registro.cantidad ?? 0),
         0
       ),
     }),
-    [fuenteRegistros]
+    [horas]
   );
 
   const tabla = useTablaControles(registros, {
@@ -104,60 +98,73 @@ export function RegistroHorasPage({ onNavegar }) {
     setModal({ abierto: false, registro: null });
   }
 
-  function guardar(datos) {
-    if (modal.registro) {
-      setModelo((actual) =>
-        actualizarRegistroHorasModelo(actual, {
-          ...datos,
-          id: modal.registro.id,
-        })
-      );
+  async function guardar(datos) {
+    try {
+      if (modal.registro) {
+        await actualizarHora(modal.registro.id, datos);
+        notificar({
+          tipo: 'exito',
+          titulo: 'Registro actualizado',
+          mensaje: 'Los cambios se guardaron en la base de datos.',
+        });
+      } else {
+        await registrarHora(datos);
+        notificar({
+          tipo: 'exito',
+          titulo: 'Horas registradas',
+          mensaje: 'El registro quedó en estado PENDIENTE.',
+        });
+      }
       cerrarModal();
+    } catch (err) {
       notificar({
-        tipo: 'info',
-        titulo: 'Edición local',
-        mensaje: 'El endpoint de registro de horas aún está pendiente.',
+        tipo: 'error',
+        titulo: 'No se pudo guardar',
+        mensaje: err.message || 'Intenta nuevamente.',
       });
-      return;
     }
-
-    setModelo((actual) => agregarRegistroHorasModelo(actual, datos));
-    registrarHora(datos);
-    cerrarModal();
-    notificar({
-      tipo: 'info',
-      titulo: 'Horas registradas localmente',
-      mensaje: 'El endpoint de registro de horas aún está pendiente.',
-    });
   }
 
-  function cambiarEstado(registro, estado) {
-    setModelo((actual) =>
-      cambiarEstadoHoraModelo(actual, registro.id, estado)
-    );
-    notificar({
-      tipo: 'info',
-      titulo: `Registro ${estado.toLowerCase()}`,
-      mensaje: 'El cambio se registró localmente.',
-    });
+  async function cambiarEstado(registro, estado) {
+    try {
+      await cambiarEstadoHora(registro.id, estado);
+      notificar({
+        tipo: 'exito',
+        titulo: `Registro ${estado.toLowerCase()}`,
+        mensaje: 'El estado se actualizó correctamente.',
+      });
+    } catch (err) {
+      notificar({
+        tipo: 'error',
+        titulo: 'No se pudo cambiar el estado',
+        mensaje: err.message || 'Intenta nuevamente.',
+      });
+    }
   }
 
-  function confirmarEliminacion() {
-    setModelo((actual) =>
-      eliminarRegistroHorasModelo(actual, confirmacion.id)
-    );
-    setConfirmacion(null);
-    notificar({
-      tipo: 'info',
-      titulo: 'Registro eliminado localmente',
-      mensaje: 'El endpoint de registro de horas aún está pendiente.',
-    });
+  async function confirmarEliminacion() {
+    try {
+      await eliminarHora(confirmacion.id);
+      notificar({
+        tipo: 'exito',
+        titulo: 'Registro eliminado',
+        mensaje: 'El registro se eliminó de la base de datos.',
+      });
+    } catch (err) {
+      notificar({
+        tipo: 'error',
+        titulo: 'No se pudo eliminar',
+        mensaje: err.message || 'Intenta nuevamente.',
+      });
+    } finally {
+      setConfirmacion(null);
+    }
   }
 
   return (
     <div className={styles.pagina}>
       <PageHeader
-        titulo={modelo.titulo}
+        titulo="Registro de horas"
         descripcion="Controla las jornadas ordinarias y extras antes de su procesamiento."
         breadcrumbs={[
           {
@@ -166,7 +173,7 @@ export function RegistroHorasPage({ onNavegar }) {
           },
           { label: 'Registro de horas' },
         ]}
-        badge={{ etiqueta: 'Pendiente', variante: 'warning' }}
+        badge={{ etiqueta: 'Base de datos', variante: 'success' }}
         actions={
           <Button iconLeft="plus" onClick={abrirNuevo}>
             Registrar horas
@@ -225,8 +232,11 @@ export function RegistroHorasPage({ onNavegar }) {
       <div className={styles.contenido}>
         <TablaHoras
           filas={tabla.filasVisibles}
-          personas={personas}
+          personas={contratos}
           periodos={periodos}
+          loading={loading}
+          error={error}
+          onRetry={cargarHoras}
           onEditar={abrirEditar}
           onEliminar={setConfirmacion}
           onAprobar={(registro) => cambiarEstado(registro, 'APROBADO')}
@@ -248,17 +258,14 @@ export function RegistroHorasPage({ onNavegar }) {
         abierto={modal.abierto}
         onClose={cerrarModal}
         titulo={modal.registro ? 'Editar registro de horas' : 'Registrar horas'}
-        descripcion="El registro se guardará localmente hasta que el endpoint esté disponible."
+        descripcion="Los datos se guardan directamente en la base de datos."
         size="lg"
       >
         <div className={styles.formulario}>
-          <Badge variant="warning" size="sm">
-            Endpoint pendiente
-          </Badge>
           <HorasForm
             key={modal.registro?.id ?? 'nueva'}
             initialData={modal.registro ?? undefined}
-            personas={personas}
+            contratos={contratos}
             periodos={periodos}
             onSubmit={guardar}
             onCancel={cerrarModal}
@@ -270,7 +277,7 @@ export function RegistroHorasPage({ onNavegar }) {
       <ConfirmDialog
         abierto={Boolean(confirmacion)}
         titulo="¿Eliminar registro de horas?"
-        mensaje="El registro se eliminará del listado local."
+        mensaje="El registro se eliminará de la base de datos."
         textoConfirmar="Eliminar"
         variante="peligro"
         onConfirmar={confirmarEliminacion}

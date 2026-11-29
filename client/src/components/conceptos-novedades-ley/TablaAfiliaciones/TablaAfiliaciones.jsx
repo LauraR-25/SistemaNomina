@@ -15,7 +15,7 @@ function nombrePersona(persona) {
 export function TablaAfiliaciones({
   datos = [],
   filas,
-  personas = [],
+  contratos = [],
   tiposAporte = [],
   loading = false,
   error = null,
@@ -37,7 +37,16 @@ export function TablaAfiliaciones({
       header: 'Persona',
       sortable: true,
       render: (valor, afiliacion) => {
-        const persona = afiliacion.persona ?? buscar(personas, valor);
+        const persona =
+          afiliacion.persona ??
+          buscar(contratos, valor) ??
+          (afiliacion.primer_nombre || afiliacion.cedula
+            ? {
+                primer_nombre: afiliacion.primer_nombre,
+                primer_apellido: afiliacion.primer_apellido,
+                cedula: afiliacion.cedula,
+              }
+            : null);
 
         return (
           <div className={styles.identificador}>
@@ -103,13 +112,15 @@ export function TablaAfiliaciones({
       onSort={onSort}
       rowActions={(fila) =>
         [
-          onEditar && {
-            id: `editar-${fila.id}`,
-            label: 'Editar',
-            icon: 'edit',
-            onClick: () => onEditar(fila),
-          },
-          onEliminar && {
+          fila.estado !== 'BAJA' &&
+            onEditar && {
+              id: `editar-${fila.id}`,
+              label: 'Editar',
+              icon: 'edit',
+              onClick: () => onEditar(fila),
+            },
+          fila.estado === 'BAJA' &&
+            onEliminar && {
             id: `eliminar-${fila.id}`,
             label: 'Eliminar',
             icon: 'trash',

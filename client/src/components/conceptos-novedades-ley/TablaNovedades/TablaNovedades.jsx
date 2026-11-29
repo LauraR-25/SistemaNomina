@@ -1,6 +1,7 @@
 import { DataTable } from '../../common/data/DataTable/index.js';
 import { StatusBadge } from '../../common/ui/StatusBadge/index.js';
 import {
+  etiquetaPeriodo,
   formatFecha,
   formatMoneda,
   formatNumero,
@@ -27,6 +28,7 @@ export function TablaNovedades({
   onEditar,
   onEliminar,
   onAprobar,
+  onRechazar,
   orden,
   onSort,
 }) {
@@ -42,7 +44,16 @@ export function TablaNovedades({
       header: 'Persona',
       sortable: true,
       render: (valor, novedad) => {
-        const persona = novedad.persona ?? buscar(personas, valor);
+        const persona =
+          novedad.persona ??
+          buscar(personas, valor) ??
+          (novedad.primer_nombre || novedad.cedula
+            ? {
+                primer_nombre: novedad.primer_nombre,
+                primer_apellido: novedad.primer_apellido,
+                cedula: novedad.cedula,
+              }
+            : null);
 
         return (
           <div className={styles.identificador}>
@@ -64,10 +75,7 @@ export function TablaNovedades({
       header: 'Período',
       sortable: true,
       render: (valor, novedad) =>
-        novedad.periodo?.nombre ??
-        buscar(periodos, valor)?.nombre ??
-        valor ??
-        '—',
+        etiquetaPeriodo(novedad.periodo ?? buscar(periodos, valor)),
     },
     {
       key: 'fecha_novedad',
@@ -119,13 +127,23 @@ export function TablaNovedades({
               icon: 'check',
               onClick: () => onAprobar(fila),
             },
-          onEditar && {
-            id: `editar-${fila.id}`,
-            label: 'Editar',
-            icon: 'edit',
-            onClick: () => onEditar(fila),
-          },
-          onEliminar && {
+          fila.estado === 'PENDIENTE' &&
+            onRechazar && {
+              id: `rechazar-${fila.id}`,
+              label: 'Rechazar',
+              icon: 'x',
+              danger: true,
+              onClick: () => onRechazar(fila),
+            },
+          ['PENDIENTE', 'RECHAZADA'].includes(fila.estado) &&
+            onEditar && {
+              id: `editar-${fila.id}`,
+              label: 'Editar',
+              icon: 'edit',
+              onClick: () => onEditar(fila),
+            },
+          ['PENDIENTE', 'RECHAZADA'].includes(fila.estado) &&
+            onEliminar && {
             id: `eliminar-${fila.id}`,
             label: 'Eliminar',
             icon: 'trash',

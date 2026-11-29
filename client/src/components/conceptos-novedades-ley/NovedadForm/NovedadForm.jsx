@@ -5,6 +5,7 @@ import { FormField } from '../../common/forms/FormField/index.js';
 import { Input } from '../../common/forms/Input/index.js';
 import { Select } from '../../common/forms/Select/index.js';
 import { Textarea } from '../../common/forms/Textarea/index.js';
+import { etiquetaPeriodo } from '../../../utils/formatters.js';
 import {
   ESTADOS_NOVEDAD,
   crearEstadoNovedad,
@@ -12,7 +13,8 @@ import {
 } from './novedadForm.model.js';
 import styles from './NovedadForm.module.css';
 
-function nombrePersona(persona) {
+function nombrePersona(contrato) {
+  const persona = contrato?.persona ?? contrato ?? {};
   return [persona.primer_nombre, persona.primer_apellido]
     .filter(Boolean)
     .join(' ');
@@ -20,7 +22,7 @@ function nombrePersona(persona) {
 
 export function NovedadForm({
   initialData,
-  personas = [],
+  contratos = [],
   conceptos = [],
   periodos = [],
   onSubmit,
@@ -43,29 +45,26 @@ export function NovedadForm({
 
   return (
     <form className={styles.formulario} onSubmit={manejarEnvio}>
-      <FormField label="Persona" required className={styles.completo}>
-        {personas.length > 0 ? (
+      <FormField label="Contrato" required className={styles.completo}>
+        {contratos.length > 0 ? (
           <Select
-            name="persona_id"
-            value={estado.persona_id}
-            onChange={(evento) => {
-              actualizar('persona_id', evento.target.value);
-              actualizar('contrato_id', evento.target.value);
-            }}
-            options={personas.map((persona) => ({
-              value: String(persona.id),
-              label: `${nombrePersona(persona)} · ${persona.cedula ?? ''}`,
+            name="contrato_id"
+            value={estado.contrato_id}
+            onChange={(evento) => actualizar('contrato_id', evento.target.value)}
+            options={contratos.map((contrato) => ({
+              value: String(contrato.id),
+              label: `${nombrePersona(contrato)} · ${contrato.persona?.cedula ?? contrato.cedula ?? ''} · ${contrato.cargo_nombre ?? contrato.cargo?.nombre ?? ''}`,
             }))}
-            placeholder="Seleccione una persona"
+            placeholder="Seleccione un contrato"
             required
             disabled={loading}
           />
         ) : (
           <Input
-            name="persona_id"
-            value={estado.persona_id}
-            onChange={(evento) => actualizar('persona_id', evento.target.value)}
-            placeholder="Identificador de la persona"
+            name="contrato_id"
+            value={estado.contrato_id}
+            onChange={(evento) => actualizar('contrato_id', evento.target.value)}
+            placeholder="Identificador del contrato"
             required
             disabled={loading}
           />
@@ -98,7 +97,7 @@ export function NovedadForm({
         )}
       </FormField>
 
-      <FormField label="Período">
+      <FormField label="Período" required>
         {periodos.length > 0 ? (
           <Select
             name="periodo_id"
@@ -106,9 +105,10 @@ export function NovedadForm({
             onChange={(evento) => actualizar('periodo_id', evento.target.value)}
             options={periodos.map((periodo) => ({
               value: String(periodo.id),
-              label: periodo.nombre ?? periodo.descripcion ?? String(periodo.id),
+              label: etiquetaPeriodo(periodo),
             }))}
-            placeholder="Sin período"
+            placeholder="Seleccione un período"
+            required
             disabled={loading}
           />
         ) : (
@@ -116,7 +116,8 @@ export function NovedadForm({
             name="periodo_id"
             value={estado.periodo_id}
             onChange={(evento) => actualizar('periodo_id', evento.target.value)}
-            placeholder="Identificador del período (opcional)"
+            placeholder="Identificador del período"
+            required
             disabled={loading}
           />
         )}
@@ -168,7 +169,7 @@ export function NovedadForm({
           value={estado.estado}
           onChange={(evento) => actualizar('estado', evento.target.value)}
           options={ESTADOS_NOVEDAD}
-          disabled={loading}
+          disabled
         />
       </FormField>
 
