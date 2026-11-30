@@ -1,0 +1,860 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Modelo de datos - Sistema de Nomina Multiempresa</title>
+<style>
+  :root {
+    --ink: #1b2430;
+    --muted: #55637a;
+    --line: #d6dde8;
+    --soft: #f2f5fa;
+    --accent: #1f4e79;
+    --accent-soft: #e4edf7;
+    --badge: #b45309;
+    --badge-soft: #fdf0e2;
+  }
+  * { box-sizing: border-box; }
+  html { font-size: 10.5px; }
+  body {
+    margin: 0;
+    color: var(--ink);
+    font-family: "Segoe UI", Calibri, Arial, sans-serif;
+    line-height: 1.42;
+    background: #fff;
+  }
+  @page { size: A4; margin: 16mm 14mm 16mm 14mm; }
+  .document { max-width: 190mm; margin: 0 auto; padding: 8mm 0; }
+  header.cover {
+    border-bottom: 3px solid var(--accent);
+    padding-bottom: 14px;
+    margin-bottom: 20px;
+  }
+  header.cover .eyebrow {
+    text-transform: uppercase;
+    letter-spacing: 1.6px;
+    font-size: 9px;
+    color: var(--accent);
+    font-weight: 700;
+  }
+  header.cover h1 {
+    font-size: 26px;
+    margin: 6px 0 4px;
+    color: var(--accent);
+    line-height: 1.1;
+  }
+  header.cover .subtitle { font-size: 12px; color: var(--muted); margin: 0; }
+  .meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 18px 34px;
+    margin: 14px 0 0;
+    font-size: 10px;
+  }
+  .meta div strong { display: block; color: var(--muted); font-weight: 600; font-size: 9px; text-transform: uppercase; letter-spacing: .5px; }
+  .meta div span { font-size: 11px; }
+  h2 {
+    font-size: 15px;
+    color: var(--accent);
+    border-bottom: 2px solid var(--accent-soft);
+    padding-bottom: 4px;
+    margin: 22px 0 10px;
+    page-break-after: avoid;
+  }
+  h3 {
+    font-size: 12px;
+    margin: 14px 0 6px;
+    color: var(--ink);
+    page-break-after: avoid;
+  }
+  p { margin: 6px 0; }
+  .lead { font-size: 11px; color: var(--muted); }
+  .table-card {
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    padding: 8px 10px 10px;
+    margin: 0 0 12px;
+    page-break-inside: avoid;
+  }
+  .table-card h3 { margin-top: 2px; }
+  .table-card h3 code {
+    font-family: Consolas, "Courier New", monospace;
+    font-size: 12px;
+    background: var(--accent-soft);
+    color: var(--accent);
+    padding: 2px 6px;
+    border-radius: 4px;
+  }
+  .desc { font-size: 9.5px; color: var(--muted); margin: 2px 0 6px; }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 9.2px;
+  }
+  th, td {
+    border: 1px solid var(--line);
+    padding: 3.5px 5px;
+    text-align: left;
+    vertical-align: top;
+  }
+  thead th {
+    background: var(--soft);
+    color: var(--accent);
+    font-size: 8.6px;
+    text-transform: uppercase;
+    letter-spacing: .4px;
+  }
+  tbody tr:nth-child(even) { background: #fafbfd; }
+  td.code, .mono { font-family: Consolas, "Courier New", monospace; }
+  td.code { white-space: nowrap; }
+  .null { text-align: center; color: var(--muted); }
+  .badge {
+    display: inline-block;
+    font-size: 7.5px;
+    font-weight: 700;
+    letter-spacing: .3px;
+    background: var(--badge-soft);
+    color: var(--badge);
+    border: 1px solid #f2cfa6;
+    border-radius: 999px;
+    padding: 0 5px;
+    vertical-align: middle;
+    margin-left: 3px;
+  }
+  .key {
+    display: inline-block;
+    font-size: 7.5px;
+    font-weight: 700;
+    border-radius: 3px;
+    padding: 0 4px;
+    margin-right: 3px;
+  }
+  .pk { background: #e8f1dc; color: #3f6b1f; border: 1px solid #c4dcaa; }
+  .fk { background: #e5ecf9; color: #2a4f86; border: 1px solid #bcd0ec; }
+  .uq { background: #f6e6f6; color: #7a2f7a; border: 1px solid #e6c2e6; }
+  ul { margin: 6px 0; padding-left: 18px; }
+  li { margin: 2px 0; }
+  .note {
+    background: var(--soft);
+    border-left: 3px solid var(--accent);
+    padding: 7px 10px;
+    font-size: 9.5px;
+    margin: 10px 0;
+  }
+  .two-col { columns: 2; column-gap: 22px; }
+  .two-col .table-card { break-inside: avoid; }
+  .page-break { page-break-before: always; }
+  footer.end {
+    margin-top: 26px;
+    padding-top: 10px;
+    border-top: 1px solid var(--line);
+    font-size: 8.5px;
+    color: var(--muted);
+    text-align: center;
+  }
+  .toc { font-size: 10px; }
+  .toc li { margin: 1px 0; }
+</style>
+</head>
+<body>
+<div class="document">
+
+<header class="cover">
+  <div class="eyebrow">Sistema de Nomina Multiempresa</div>
+  <h1>Modelo de datos</h1>
+  <p class="subtitle">Documento vigente alineado con las migraciones <strong>001</strong> a <strong>008</strong> de <span class="mono">server/db/migrations/</span>.</p>
+  <div class="meta">
+    <div><strong>Motor</strong><span>PostgreSQL</span></div>
+    <div><strong>Version del esquema</strong><span>001 - 008</span></div>
+    <div><strong>Tablas de negocio</strong><span>31</span></div>
+    <div><strong>Tipos enumerados</strong><span>23</span></div>
+    <div><strong>Actualizado</strong><span>Noviembre 2026</span></div>
+  </div>
+</header>
+
+<p class="lead">Este documento describe la estructura real de la base de datos. Las tablas se agrupan por dominio funcional. Las columnas marcadas con la etiqueta <span class="badge">008</span> fueron agregadas por la migracion <span class="mono">008_trazabilidad_y_ley.sql</span>; el resto corresponde a las migraciones 001 a 007. Las llaves primarias, llaves foraneas y restricciones unicas se indican con las etiquetas <span class="key pk">PK</span> <span class="key fk">FK</span> <span class="key uq">UQ</span>.</p>
+
+<div class="note">
+  <strong>Nota de mantenimiento:</strong> las migraciones 001 a 008 ya estan aplicadas y no deben editarse. Cualquier cambio futuro se realiza con una migracion nueva y solo aditiva (por ejemplo, 009 o 010), y este documento debe actualizarse en el mismo cambio.
+</div>
+
+<h2>Convenciones de tipos</h2>
+<ul class="toc">
+  <li><span class="mono">UUID</span>: identificador generado con <span class="mono">gen_random_uuid()</span>.</li>
+  <li><span class="mono">SERIAL</span>: entero autoincremental (llave primaria de catalogos).</li>
+  <li><span class="mono">NUMERIC(p,s)</span>: valor decimal exacto, usado para montos y porcentajes.</li>
+  <li><span class="mono">TIMESTAMPTZ</span>: fecha y hora con zona horaria.</li>
+  <li><span class="mono">DATE</span>: fecha sin hora.</li>
+  <li><span class="mono">BOOLEAN</span>: verdadero o falso.</li>
+  <li><span class="mono">ENUM</span>: tipo enumerado definido en la migracion 001.</li>
+</ul>
+
+<h2>1. Tipos enumerados (001_enums.sql)</h2>
+<table>
+  <thead><tr><th>Tipo</th><th>Valores permitidos</th></tr></thead>
+  <tbody>
+    <tr><td class="code">naturaleza_concepto</td><td class="mono">CREDITO, DEBITO</td></tr>
+    <tr><td class="code">tipo_valor</td><td class="mono">MONTO_FIJO, PORCENTAJE_SALDO</td></tr>
+    <tr><td class="code">modalidad_descuento</td><td class="mono">PORCENTAJE_SALARIO, PORCENTAJE_SALDO, CUOTA_FIJA</td></tr>
+    <tr><td class="code">estado_ejecucion</td><td class="mono">CALCULADA, DESCARTADA, APROBADA</td></tr>
+    <tr><td class="code">tipo_hora</td><td class="mono">ORDINARIA, EXTRA</td></tr>
+    <tr><td class="code">estado_registro_horas</td><td class="mono">PENDIENTE, APROBADO, RECHAZADO, PROCESADO</td></tr>
+    <tr><td class="code">sexo</td><td class="mono">M, F</td></tr>
+    <tr><td class="code">estado_civil</td><td class="mono">SOLTERO, CASADO, DIVORCIADO, VIUDO, CONCUBINO</td></tr>
+    <tr><td class="code">estado_persona</td><td class="mono">ACTIVO, INACTIVO</td></tr>
+    <tr><td class="code">tipo_pago</td><td class="mono">POR_HORA, SALARIO_FIJO</td></tr>
+    <tr><td class="code">frecuencia_pago</td><td class="mono">SEMANAL, QUINCENAL, MENSUAL</td></tr>
+    <tr><td class="code">estado_contrato</td><td class="mono">VIGENTE, SUSPENDIDO, FINALIZADO</td></tr>
+    <tr><td class="code">tipo_cuenta</td><td class="mono">AHORRO, CORRIENTE</td></tr>
+    <tr><td class="code">estado_periodo</td><td class="mono">BORRADOR, PRENOMINA, PROCESADO, PAGADO, ANULADO</td></tr>
+    <tr><td class="code">estado_recibo</td><td class="mono">PENDIENTE, PAGADO, ANULADO</td></tr>
+    <tr><td class="code">metodo_pago</td><td class="mono">TRANSFERENCIA, PAGO_MOVIL, EFECTIVO, CHEQUE</td></tr>
+    <tr><td class="code">tipo_concepto</td><td class="mono">ASIGNACION, DEDUCCION, APORTE_PATRONAL</td></tr>
+    <tr><td class="code">categoria_concepto</td><td class="mono">LEY, OPCIONAL, BONO, PRESTAMO, HORA_EXTRA, AJUSTE, SALARIO_BASE</td></tr>
+    <tr><td class="code">unidad_concepto</td><td class="mono">HORAS, DIAS, MONTO</td></tr>
+    <tr><td class="code">estado_novedad</td><td class="mono">PENDIENTE, APROBADA, RECHAZADA, APLICADA</td></tr>
+    <tr><td class="code">estado_prestamo</td><td class="mono">SOLICITADO, ACTIVO, PAGADO, ANULADO</td></tr>
+    <tr><td class="code">estado_cuota</td><td class="mono">PENDIENTE, DESCONTADA, CONDONADA</td></tr>
+    <tr><td class="code">estado_afiliacion</td><td class="mono">ACTIVO, SUSPENDIDO, BAJA</td></tr>
+    <tr><td class="code">schema_migrations</td><td class="mono">Tabla de control (no es ENUM): id, filename, applied_at.</td></tr>
+  </tbody>
+</table>
+
+<h2 class="page-break">2. Catalogos, seguridad y empresa (002_catalogos_seguridad.sql)</h2>
+
+<div class="table-card">
+<h3><code>pais</code> <span class="key pk">PK</span></h3>
+<table>
+<thead><tr><th>Columna</th><th>Tipo</th><th>Nulo</th><th>Por defecto</th><th>Restricciones / notas</th></tr></thead>
+<tbody>
+<tr><td class="code">id</td><td class="mono">SERIAL</td><td class="null">No</td><td></td><td><span class="key pk">PK</span></td></tr>
+<tr><td class="code">codigo_iso</td><td class="mono">CHAR(2)</td><td class="null">No</td><td></td><td><span class="key uq">UQ</span></td></tr>
+<tr><td class="code">nombre</td><td class="mono">VARCHAR(100)</td><td class="null">No</td><td></td><td><span class="key uq">UQ</span></td></tr>
+<tr><td class="code">moneda_codigo</td><td class="mono">CHAR(3)</td><td class="null">Si</td><td></td><td></td></tr>
+<tr><td class="code">activo</td><td class="mono">BOOLEAN</td><td class="null">No</td><td class="mono">TRUE</td><td></td></tr>
+</tbody>
+</table>
+</div>
+
+<div class="table-card">
+<h3><code>empresa</code> <span class="key pk">PK</span></h3>
+<table>
+<thead><tr><th>Columna</th><th>Tipo</th><th>Nulo</th><th>Por defecto</th><th>Restricciones / notas</th></tr></thead>
+<tbody>
+<tr><td class="code">id</td><td class="mono">UUID</td><td class="null">No</td><td class="mono">gen_random_uuid()</td><td><span class="key pk">PK</span></td></tr>
+<tr><td class="code">pais_id</td><td class="mono">INT</td><td class="null">No</td><td></td><td><span class="key fk">FK</span> pais(id)</td></tr>
+<tr><td class="code">rif</td><td class="mono">VARCHAR(30)</td><td class="null">No</td><td></td><td>Unica con pais_id</td></tr>
+<tr><td class="code">razon_social</td><td class="mono">VARCHAR(150)</td><td class="null">No</td><td></td><td></td></tr>
+<tr><td class="code">nombre_comercial</td><td class="mono">VARCHAR(100)</td><td class="null">Si</td><td></td><td></td></tr>
+<tr><td class="code">direccion</td><td class="mono">VARCHAR(250)</td><td class="null">Si</td><td></td><td></td></tr>
+<tr><td class="code">telefono</td><td class="mono">VARCHAR(20)</td><td class="null">Si</td><td></td><td></td></tr>
+<tr><td class="code">email</td><td class="mono">VARCHAR(120)</td><td class="null">Si</td><td></td><td></td></tr>
+<tr><td class="code">moneda_codigo</td><td class="mono">CHAR(3)</td><td class="null">No</td><td></td><td></td></tr>
+<tr><td class="code">activo</td><td class="mono">BOOLEAN</td><td class="null">No</td><td class="mono">TRUE</td><td></td></tr>
+<tr><td class="code">created_at</td><td class="mono">TIMESTAMPTZ</td><td class="null">Si</td><td class="mono">now()</td><td></td></tr>
+</tbody>
+</table>
+<p class="desc">Restriccion: <span class="mono">UNIQUE (pais_id, rif)</span>. Indice: <span class="mono">idx_empresa_pais_id</span>.</p>
+</div>
+
+<div class="table-card">
+<h3><code>persona</code> <span class="key pk">PK</span></h3>
+<table>
+<thead><tr><th>Columna</th><th>Tipo</th><th>Nulo</th><th>Por defecto</th><th>Restricciones / notas</th></tr></thead>
+<tbody>
+<tr><td class="code">id</td><td class="mono">UUID</td><td class="null">No</td><td class="mono">gen_random_uuid()</td><td><span class="key pk">PK</span></td></tr>
+<tr><td class="code">empresa_id</td><td class="mono">UUID</td><td class="null">No</td><td></td><td><span class="key fk">FK</span> empresa(id)</td></tr>
+<tr><td class="code">cedula</td><td class="mono">VARCHAR(20)</td><td class="null">No</td><td></td><td>Unica con empresa_id</td></tr>
+<tr><td class="code">rif</td><td class="mono">VARCHAR(20)</td><td class="null">Si</td><td></td><td></td></tr>
+<tr><td class="code">primer_nombre</td><td class="mono">VARCHAR(60)</td><td class="null">No</td><td></td><td></td></tr>
+<tr><td class="code">segundo_nombre</td><td class="mono">VARCHAR(60)</td><td class="null">Si</td><td></td><td></td></tr>
+<tr><td class="code">primer_apellido</td><td class="mono">VARCHAR(60)</td><td class="null">No</td><td></td><td></td></tr>
+<tr><td class="code">segundo_apellido</td><td class="mono">VARCHAR(60)</td><td class="null">Si</td><td></td><td></td></tr>
+<tr><td class="code">fecha_nacimiento</td><td class="mono">DATE</td><td class="null">Si</td><td></td><td></td></tr>
+<tr><td class="code">sexo</td><td class="mono">sexo</td><td class="null">Si</td><td></td><td>ENUM</td></tr>
+<tr><td class="code">estado_civil</td><td class="mono">estado_civil</td><td class="null">Si</td><td></td><td>ENUM</td></tr>
+<tr><td class="code">nro_tlf</td><td class="mono">VARCHAR(20)</td><td class="null">Si</td><td></td><td></td></tr>
+<tr><td class="code">email</td><td class="mono">VARCHAR(120)</td><td class="null">Si</td><td></td><td></td></tr>
+<tr><td class="code">direccion</td><td class="mono">VARCHAR(250)</td><td class="null">Si</td><td></td><td></td></tr>
+<tr><td class="code">estado</td><td class="mono">estado_persona</td><td class="null">No</td><td class="mono">ACTIVO</td><td>ENUM</td></tr>
+<tr><td class="code">created_at</td><td class="mono">TIMESTAMPTZ</td><td class="null">Si</td><td class="mono">now()</td><td></td></tr>
+<tr><td class="code">updated_at</td><td class="mono">TIMESTAMPTZ</td><td class="null">Si</td><td class="mono">now()</td><td></td></tr>
+</tbody>
+</table>
+<p class="desc">Restriccion: <span class="mono">UNIQUE (empresa_id, cedula)</span>. Indice: <span class="mono">idx_persona_empresa_id</span>.</p>
+</div>
+
+<div class="table-card">
+<h3><code>perfil</code> <span class="key pk">PK</span></h3>
+<table>
+<thead><tr><th>Columna</th><th>Tipo</th><th>Nulo</th><th>Por defecto</th><th>Restricciones / notas</th></tr></thead>
+<tbody>
+<tr><td class="code">id</td><td class="mono">SERIAL</td><td class="null">No</td><td></td><td><span class="key pk">PK</span></td></tr>
+<tr><td class="code">empresa_id</td><td class="mono">UUID</td><td class="null">Si</td><td></td><td><span class="key fk">FK</span> empresa(id); nulo = perfil global</td></tr>
+<tr><td class="code">nombre_perfil</td><td class="mono">VARCHAR(50)</td><td class="null">No</td><td></td><td></td></tr>
+<tr><td class="code">descripcion</td><td class="mono">VARCHAR(200)</td><td class="null">Si</td><td></td><td></td></tr>
+<tr><td class="code">activo</td><td class="mono">BOOLEAN</td><td class="null">No</td><td class="mono">TRUE</td><td></td></tr>
+</tbody>
+</table>
+</div>
+
+<div class="table-card">
+<h3><code>usuario</code> <span class="key pk">PK</span></h3>
+<table>
+<thead><tr><th>Columna</th><th>Tipo</th><th>Nulo</th><th>Por defecto</th><th>Restricciones / notas</th></tr></thead>
+<tbody>
+<tr><td class="code">id</td><td class="mono">UUID</td><td class="null">No</td><td class="mono">gen_random_uuid()</td><td><span class="key pk">PK</span></td></tr>
+<tr><td class="code">empresa_id</td><td class="mono">UUID</td><td class="null">No</td><td></td><td><span class="key fk">FK</span> empresa(id)</td></tr>
+<tr><td class="code">persona_id</td><td class="mono">UUID</td><td class="null">Si</td><td></td><td><span class="key fk">FK</span> persona(id)</td></tr>
+<tr><td class="code">username</td><td class="mono">VARCHAR(60)</td><td class="null">No</td><td></td><td>Unico con empresa_id</td></tr>
+<tr><td class="code">password_hash</td><td class="mono">VARCHAR(255)</td><td class="null">No</td><td></td><td></td></tr>
+<tr><td class="code">activo</td><td class="mono">BOOLEAN</td><td class="null">No</td><td class="mono">TRUE</td><td></td></tr>
+<tr><td class="code">debe_cambiar_clave</td><td class="mono">BOOLEAN</td><td class="null">No</td><td class="mono">FALSE</td><td></td></tr>
+<tr><td class="code">intentos_fallidos</td><td class="mono">SMALLINT</td><td class="null">No</td><td class="mono">0</td><td></td></tr>
+<tr><td class="code">bloqueado_hasta</td><td class="mono">TIMESTAMPTZ</td><td class="null">Si</td><td></td><td></td></tr>
+<tr><td class="code">ultimo_acceso</td><td class="mono">TIMESTAMPTZ</td><td class="null">Si</td><td></td><td></td></tr>
+<tr><td class="code">created_at</td><td class="mono">TIMESTAMPTZ</td><td class="null">Si</td><td class="mono">now()</td><td></td></tr>
+<tr><td class="code">updated_at</td><td class="mono">TIMESTAMPTZ</td><td class="null">Si</td><td class="mono">now()</td><td></td></tr>
+</tbody>
+</table>
+<p class="desc">Restriccion: <span class="mono">UNIQUE (empresa_id, username)</span>. Indices: <span class="mono">idx_usuario_empresa_id</span>, <span class="mono">idx_usuario_persona_id</span>.</p>
+</div>
+
+<div class="table-card">
+<h3><code>usuario_perfil</code> <span class="key pk">PK</span></h3>
+<table>
+<thead><tr><th>Columna</th><th>Tipo</th><th>Nulo</th><th>Por defecto</th><th>Restricciones / notas</th></tr></thead>
+<tbody>
+<tr><td class="code">usuario_id</td><td class="mono">UUID</td><td class="null">No</td><td></td><td><span class="key fk">FK</span> usuario(id); PK compuesta</td></tr>
+<tr><td class="code">perfil_id</td><td class="mono">INT</td><td class="null">No</td><td></td><td><span class="key fk">FK</span> perfil(id); PK compuesta</td></tr>
+</tbody>
+</table>
+<p class="desc">Clave primaria: <span class="mono">(usuario_id, perfil_id)</span>. Indice: <span class="mono">idx_usuario_perfil_perfil_id</span>.</p>
+</div>
+
+<div class="table-card">
+<h3><code>refresh_token</code> <span class="key pk">PK</span></h3>
+<table>
+<thead><tr><th>Columna</th><th>Tipo</th><th>Nulo</th><th>Por defecto</th><th>Restricciones / notas</th></tr></thead>
+<tbody>
+<tr><td class="code">id</td><td class="mono">UUID</td><td class="null">No</td><td class="mono">gen_random_uuid()</td><td><span class="key pk">PK</span></td></tr>
+<tr><td class="code">usuario_id</td><td class="mono">UUID</td><td class="null">No</td><td></td><td><span class="key fk">FK</span> usuario(id)</td></tr>
+<tr><td class="code">familia_id</td><td class="mono">UUID</td><td class="null">No</td><td></td><td>Agrupa una cadena de rotacion</td></tr>
+<tr><td class="code">token_hash</td><td class="mono">VARCHAR(64)</td><td class="null">No</td><td></td><td><span class="key uq">UQ</span></td></tr>
+<tr><td class="code">expira_en</td><td class="mono">TIMESTAMPTZ</td><td class="null">No</td><td></td><td></td></tr>
+<tr><td class="code">revocado_en</td><td class="mono">TIMESTAMPTZ</td><td class="null">Si</td><td></td><td></td></tr>
+<tr><td class="code">reemplazado_por</td><td class="mono">UUID</td><td class="null">Si</td><td></td><td><span class="key fk">FK</span> refresh_token(id)</td></tr>
+<tr><td class="code">ip</td><td class="mono">VARCHAR(45)</td><td class="null">Si</td><td></td><td></td></tr>
+<tr><td class="code">user_agent</td><td class="mono">VARCHAR(255)</td><td class="null">Si</td><td></td><td></td></tr>
+<tr><td class="code">created_at</td><td class="mono">TIMESTAMPTZ</td><td class="null">Si</td><td class="mono">now()</td><td></td></tr>
+</tbody>
+</table>
+</div>
+
+<div class="table-card">
+<h3><code>subsistema</code> <span class="key pk">PK</span></h3>
+<table>
+<thead><tr><th>Columna</th><th>Tipo</th><th>Nulo</th><th>Por defecto</th><th>Restricciones / notas</th></tr></thead>
+<tbody>
+<tr><td class="code">id</td><td class="mono">SERIAL</td><td class="null">No</td><td></td><td><span class="key pk">PK</span></td></tr>
+<tr><td class="code">nombre</td><td class="mono">VARCHAR(60)</td><td class="null">No</td><td></td><td><span class="key uq">UQ</span></td></tr>
+<tr><td class="code">descripcion</td><td class="mono">VARCHAR(200)</td><td class="null">Si</td><td></td><td></td></tr>
+<tr><td class="code">activo</td><td class="mono">BOOLEAN</td><td class="null">No</td><td class="mono">TRUE</td><td></td></tr>
+</tbody>
+</table>
+</div>
+
+<div class="table-card">
+<h3><code>clase</code> <span class="key pk">PK</span></h3>
+<table>
+<thead><tr><th>Columna</th><th>Tipo</th><th>Nulo</th><th>Por defecto</th><th>Restricciones / notas</th></tr></thead>
+<tbody>
+<tr><td class="code">id</td><td class="mono">SERIAL</td><td class="null">No</td><td></td><td><span class="key pk">PK</span></td></tr>
+<tr><td class="code">subsistema_id</td><td class="mono">INT</td><td class="null">No</td><td></td><td><span class="key fk">FK</span> subsistema(id)</td></tr>
+<tr><td class="code">nombre</td><td class="mono">VARCHAR(80)</td><td class="null">No</td><td></td><td></td></tr>
+<tr><td class="code">descripcion</td><td class="mono">VARCHAR(200)</td><td class="null">Si</td><td></td><td></td></tr>
+<tr><td class="code">activo</td><td class="mono">BOOLEAN</td><td class="null">No</td><td class="mono">TRUE</td><td></td></tr>
+</tbody>
+</table>
+</div>
+
+<div class="table-card">
+<h3><code>metodo</code> <span class="key pk">PK</span></h3>
+<table>
+<thead><tr><th>Columna</th><th>Tipo</th><th>Nulo</th><th>Por defecto</th><th>Restricciones / notas</th></tr></thead>
+<tbody>
+<tr><td class="code">id</td><td class="mono">SERIAL</td><td class="null">No</td><td></td><td><span class="key pk">PK</span></td></tr>
+<tr><td class="code">clase_id</td><td class="mono">INT</td><td class="null">No</td><td></td><td><span class="key fk">FK</span> clase(id)</td></tr>
+<tr><td class="code">nombre</td><td class="mono">VARCHAR(80)</td><td class="null">No</td><td></td><td></td></tr>
+<tr><td class="code">descripcion</td><td class="mono">VARCHAR(200)</td><td class="null">Si</td><td></td><td></td></tr>
+<tr><td class="code">activo</td><td class="mono">BOOLEAN</td><td class="null">No</td><td class="mono">TRUE</td><td></td></tr>
+</tbody>
+</table>
+</div>
+
+<div class="table-card">
+<h3><code>opcion</code> <span class="key pk">PK</span></h3>
+<table>
+<thead><tr><th>Columna</th><th>Tipo</th><th>Nulo</th><th>Por defecto</th><th>Restricciones / notas</th></tr></thead>
+<tbody>
+<tr><td class="code">id</td><td class="mono">SERIAL</td><td class="null">No</td><td></td><td><span class="key pk">PK</span></td></tr>
+<tr><td class="code">subsistema_id</td><td class="mono">INT</td><td class="null">No</td><td></td><td><span class="key fk">FK</span> subsistema(id)</td></tr>
+<tr><td class="code">nombre</td><td class="mono">VARCHAR(80)</td><td class="null">No</td><td></td><td></td></tr>
+<tr><td class="code">descripcion</td><td class="mono">VARCHAR(200)</td><td class="null">Si</td><td></td><td></td></tr>
+<tr><td class="code">orden</td><td class="mono">SMALLINT</td><td class="null">No</td><td class="mono">0</td><td></td></tr>
+<tr><td class="code">activo</td><td class="mono">BOOLEAN</td><td class="null">No</td><td class="mono">TRUE</td><td></td></tr>
+</tbody>
+</table>
+</div>
+
+<div class="table-card">
+<h3><code>permiso_metodo</code> <span class="key pk">PK</span></h3>
+<table>
+<thead><tr><th>Columna</th><th>Tipo</th><th>Nulo</th><th>Por defecto</th><th>Restricciones / notas</th></tr></thead>
+<tbody>
+<tr><td class="code">perfil_id</td><td class="mono">INT</td><td class="null">No</td><td></td><td><span class="key fk">FK</span> perfil(id); PK compuesta</td></tr>
+<tr><td class="code">metodo_id</td><td class="mono">INT</td><td class="null">No</td><td></td><td><span class="key fk">FK</span> metodo(id); PK compuesta</td></tr>
+</tbody>
+</table>
+</div>
+
+<div class="table-card">
+<h3><code>permiso_opcion</code> <span class="key pk">PK</span></h3>
+<table>
+<thead><tr><th>Columna</th><th>Tipo</th><th>Nulo</th><th>Por defecto</th><th>Restricciones / notas</th></tr></thead>
+<tbody>
+<tr><td class="code">perfil_id</td><td class="mono">INT</td><td class="null">No</td><td></td><td><span class="key fk">FK</span> perfil(id); PK compuesta</td></tr>
+<tr><td class="code">opcion_id</td><td class="mono">INT</td><td class="null">No</td><td></td><td><span class="key fk">FK</span> opcion(id); PK compuesta</td></tr>
+</tbody>
+</table>
+</div>
+
+<div class="table-card">
+<h3><code>banco</code> <span class="key pk">PK</span></h3>
+<table>
+<thead><tr><th>Columna</th><th>Tipo</th><th>Nulo</th><th>Por defecto</th><th>Restricciones / notas</th></tr></thead>
+<tbody>
+<tr><td class="code">id</td><td class="mono">SERIAL</td><td class="null">No</td><td></td><td><span class="key pk">PK</span></td></tr>
+<tr><td class="code">codigo</td><td class="mono">VARCHAR(10)</td><td class="null">Si</td><td></td><td><span class="key uq">UQ</span></td></tr>
+<tr><td class="code">nombre</td><td class="mono">VARCHAR(100)</td><td class="null">No</td><td></td><td><span class="key uq">UQ</span></td></tr>
+<tr><td class="code">activo</td><td class="mono">BOOLEAN</td><td class="null">No</td><td class="mono">TRUE</td><td></td></tr>
+</tbody>
+</table>
+</div>
+
+<div class="table-card">
+<h3><code>cuenta_bancaria</code> <span class="key pk">PK</span></h3>
+<table>
+<thead><tr><th>Columna</th><th>Tipo</th><th>Nulo</th><th>Por defecto</th><th>Restricciones / notas</th></tr></thead>
+<tbody>
+<tr><td class="code">id</td><td class="mono">UUID</td><td class="null">No</td><td class="mono">gen_random_uuid()</td><td><span class="key pk">PK</span></td></tr>
+<tr><td class="code">persona_id</td><td class="mono">UUID</td><td class="null">No</td><td></td><td><span class="key fk">FK</span> persona(id)</td></tr>
+<tr><td class="code">banco_id</td><td class="mono">INT</td><td class="null">No</td><td></td><td><span class="key fk">FK</span> banco(id)</td></tr>
+<tr><td class="code">tipo_cuenta</td><td class="mono">tipo_cuenta</td><td class="null">No</td><td></td><td>ENUM</td></tr>
+<tr><td class="code">nro_cuenta</td><td class="mono">VARCHAR(30)</td><td class="null">No</td><td></td><td></td></tr>
+<tr><td class="code">es_principal</td><td class="mono">BOOLEAN</td><td class="null">No</td><td class="mono">FALSE</td><td></td></tr>
+<tr><td class="code">activa</td><td class="mono">BOOLEAN</td><td class="null">No</td><td class="mono">TRUE</td><td></td></tr>
+</tbody>
+</table>
+</div>
+
+<h2 class="page-break">3. RRHH y contratos (003_rrhh_contratos.sql)</h2>
+
+<div class="table-card">
+<h3><code>cargo</code> <span class="key pk">PK</span></h3>
+<table>
+<thead><tr><th>Columna</th><th>Tipo</th><th>Nulo</th><th>Por defecto</th><th>Restricciones / notas</th></tr></thead>
+<tbody>
+<tr><td class="code">id</td><td class="mono">SERIAL</td><td class="null">No</td><td></td><td><span class="key pk">PK</span></td></tr>
+<tr><td class="code">empresa_id</td><td class="mono">UUID</td><td class="null">No</td><td></td><td><span class="key fk">FK</span> empresa(id)</td></tr>
+<tr><td class="code">nombre</td><td class="mono">VARCHAR(100)</td><td class="null">No</td><td></td><td></td></tr>
+<tr><td class="code">descripcion</td><td class="mono">VARCHAR(200)</td><td class="null">Si</td><td></td><td></td></tr>
+<tr><td class="code">activo</td><td class="mono">BOOLEAN</td><td class="null">No</td><td class="mono">TRUE</td><td></td></tr>
+</tbody>
+</table>
+</div>
+
+<div class="table-card">
+<h3><code>contrato</code> <span class="key pk">PK</span></h3>
+<table>
+<thead><tr><th>Columna</th><th>Tipo</th><th>Nulo</th><th>Por defecto</th><th>Restricciones / notas</th></tr></thead>
+<tbody>
+<tr><td class="code">id</td><td class="mono">UUID</td><td class="null">No</td><td class="mono">gen_random_uuid()</td><td><span class="key pk">PK</span></td></tr>
+<tr><td class="code">empresa_id</td><td class="mono">UUID</td><td class="null">No</td><td></td><td><span class="key fk">FK</span> empresa(id)</td></tr>
+<tr><td class="code">persona_id</td><td class="mono">UUID</td><td class="null">No</td><td></td><td><span class="key fk">FK</span> persona(id)</td></tr>
+<tr><td class="code">cargo_id</td><td class="mono">INT</td><td class="null">No</td><td></td><td><span class="key fk">FK</span> cargo(id)</td></tr>
+<tr><td class="code">fecha_inicio</td><td class="mono">DATE</td><td class="null">No</td><td></td><td></td></tr>
+<tr><td class="code">fecha_fin</td><td class="mono">DATE</td><td class="null">Si</td><td></td><td>Debe ser &gt;= fecha_inicio</td></tr>
+<tr><td class="code">tipo_pago</td><td class="mono">tipo_pago</td><td class="null">No</td><td></td><td>ENUM</td></tr>
+<tr><td class="code">frecuencia_pago</td><td class="mono">frecuencia_pago</td><td class="null">No</td><td></td><td>ENUM</td></tr>
+<tr><td class="code">horas_semanales</td><td class="mono">NUMERIC(5,2)</td><td class="null">Si</td><td></td><td></td></tr>
+<tr><td class="code">estado</td><td class="mono">estado_contrato</td><td class="null">No</td><td class="mono">VIGENTE</td><td>ENUM</td></tr>
+<tr><td class="code">created_at</td><td class="mono">TIMESTAMPTZ</td><td class="null">Si</td><td class="mono">now()</td><td></td></tr>
+</tbody>
+</table>
+<p class="desc">Restriccion: <span class="mono">chk_contrato_fechas</span> (<span class="mono">fecha_fin IS NULL OR fecha_fin &gt;= fecha_inicio</span>).</p>
+</div>
+
+<div class="table-card">
+<h3><code>contrato_salario</code> <span class="key pk">PK</span></h3>
+<table>
+<thead><tr><th>Columna</th><th>Tipo</th><th>Nulo</th><th>Por defecto</th><th>Restricciones / notas</th></tr></thead>
+<tbody>
+<tr><td class="code">id</td><td class="mono">UUID</td><td class="null">No</td><td class="mono">gen_random_uuid()</td><td><span class="key pk">PK</span></td></tr>
+<tr><td class="code">contrato_id</td><td class="mono">UUID</td><td class="null">No</td><td></td><td><span class="key fk">FK</span> contrato(id)</td></tr>
+<tr><td class="code">monto</td><td class="mono">NUMERIC(14,2)</td><td class="null">No</td><td></td><td><span class="mono">CHECK monto &gt;= 0</span></td></tr>
+<tr><td class="code">vigente_desde</td><td class="mono">DATE</td><td class="null">No</td><td></td><td></td></tr>
+<tr><td class="code">vigente_hasta</td><td class="mono">DATE</td><td class="null">Si</td><td></td><td>Debe ser &gt;= vigente_desde</td></tr>
+<tr><td class="code">motivo</td><td class="mono">VARCHAR(150)</td><td class="null">Si</td><td></td><td></td></tr>
+</tbody>
+</table>
+<p class="desc">Restricciones: <span class="mono">chk_contrato_salario_monto</span>, <span class="mono">chk_contrato_salario_vigencia</span>.</p>
+</div>
+
+<h2 class="page-break">4. Conceptos y aportes de ley (004_conceptos_ley.sql + 008)</h2>
+
+<div class="table-card">
+<h3><code>concepto</code> <span class="key pk">PK</span></h3>
+<table>
+<thead><tr><th>Columna</th><th>Tipo</th><th>Nulo</th><th>Por defecto</th><th>Restricciones / notas</th></tr></thead>
+<tbody>
+<tr><td class="code">id</td><td class="mono">UUID</td><td class="null">No</td><td class="mono">gen_random_uuid()</td><td><span class="key pk">PK</span></td></tr>
+<tr><td class="code">empresa_id</td><td class="mono">UUID</td><td class="null">No</td><td></td><td><span class="key fk">FK</span> empresa(id)</td></tr>
+<tr><td class="code">codigo</td><td class="mono">VARCHAR(30)</td><td class="null">No</td><td></td><td>Unico con empresa_id (ej. DED_IVSS)</td></tr>
+<tr><td class="code">nombre</td><td class="mono">VARCHAR(120)</td><td class="null">No</td><td></td><td></td></tr>
+<tr><td class="code">tipo_concepto</td><td class="mono">tipo_concepto</td><td class="null">No</td><td></td><td>ENUM</td></tr>
+<tr><td class="code">categoria</td><td class="mono">categoria_concepto</td><td class="null">No</td><td></td><td>ENUM</td></tr>
+<tr><td class="code">naturaleza</td><td class="mono">naturaleza_concepto</td><td class="null">No</td><td></td><td>ENUM</td></tr>
+<tr><td class="code">unidad</td><td class="mono">unidad_concepto</td><td class="null">No</td><td></td><td>ENUM</td></tr>
+<tr><td class="code">es_fijo</td><td class="mono">BOOLEAN</td><td class="null">No</td><td class="mono">FALSE</td><td></td></tr>
+<tr><td class="code">es_imponible</td><td class="mono">BOOLEAN</td><td class="null">No</td><td class="mono">FALSE</td><td></td></tr>
+<tr><td class="code">activo</td><td class="mono">BOOLEAN</td><td class="null">No</td><td class="mono">TRUE</td><td></td></tr>
+<tr><td class="code">created_at</td><td class="mono">TIMESTAMPTZ</td><td class="null">Si</td><td class="mono">now()</td><td></td></tr>
+</tbody>
+</table>
+<p class="desc">Restriccion: <span class="mono">UNIQUE (empresa_id, codigo)</span>.</p>
+</div>
+
+<div class="table-card">
+<h3><code>concepto_persona</code> <span class="key pk">PK</span></h3>
+<table>
+<thead><tr><th>Columna</th><th>Tipo</th><th>Nulo</th><th>Por defecto</th><th>Restricciones / notas</th></tr></thead>
+<tbody>
+<tr><td class="code">id</td><td class="mono">UUID</td><td class="null">No</td><td class="mono">gen_random_uuid()</td><td><span class="key pk">PK</span></td></tr>
+<tr><td class="code">contrato_id</td><td class="mono">UUID</td><td class="null">No</td><td></td><td><span class="key fk">FK</span> contrato(id)</td></tr>
+<tr><td class="code">concepto_id</td><td class="mono">UUID</td><td class="null">No</td><td></td><td><span class="key fk">FK</span> concepto(id)</td></tr>
+<tr><td class="code">tipo_valor</td><td class="mono">tipo_valor</td><td class="null">No</td><td></td><td>ENUM</td></tr>
+<tr><td class="code">valor</td><td class="mono">NUMERIC(14,4)</td><td class="null">No</td><td></td><td><span class="mono">CHECK valor &gt;= 0</span></td></tr>
+<tr><td class="code">fecha_inicio</td><td class="mono">DATE</td><td class="null">No</td><td></td><td></td></tr>
+<tr><td class="code">fecha_fin</td><td class="mono">DATE</td><td class="null">Si</td><td></td><td>Debe ser &gt;= fecha_inicio</td></tr>
+<tr><td class="code">activo</td><td class="mono">BOOLEAN</td><td class="null">No</td><td class="mono">TRUE</td><td></td></tr>
+</tbody>
+</table>
+</div>
+
+<div class="table-card">
+<h3><code>tipo_aporte_ley</code> <span class="key pk">PK</span></h3>
+<table>
+<thead><tr><th>Columna</th><th>Tipo</th><th>Nulo</th><th>Por defecto</th><th>Restricciones / notas</th></tr></thead>
+<tbody>
+<tr><td class="code">id</td><td class="mono">SERIAL</td><td class="null">No</td><td></td><td><span class="key pk">PK</span></td></tr>
+<tr><td class="code">pais_id</td><td class="mono">INT</td><td class="null">No</td><td></td><td><span class="key fk">FK</span> pais(id)</td></tr>
+<tr><td class="code">codigo</td><td class="mono">VARCHAR(30)</td><td class="null">No</td><td></td><td>Unico con pais_id (IVSS, RPE, FAOV, INCES)</td></tr>
+<tr><td class="code">nombre</td><td class="mono">VARCHAR(120)</td><td class="null">No</td><td></td><td></td></tr>
+<tr><td class="code">concepto_deduccion_id</td><td class="mono">UUID</td><td class="null">Si</td><td></td><td><span class="key fk">FK</span> concepto(id)</td></tr>
+<tr><td class="code">concepto_patronal_id</td><td class="mono">UUID</td><td class="null">Si</td><td></td><td><span class="key fk">FK</span> concepto(id)</td></tr>
+<tr><td class="code">activo</td><td class="mono">BOOLEAN</td><td class="null">No</td><td class="mono">TRUE</td><td></td></tr>
+<tr><td class="code">entidad <span class="badge">008</span></td><td class="mono">VARCHAR(100)</td><td class="null">Si</td><td></td><td>Entidad que recibe el aporte</td></tr>
+</tbody>
+</table>
+<p class="desc">Restriccion: <span class="mono">UNIQUE (pais_id, codigo)</span>.</p>
+</div>
+
+<div class="table-card">
+<h3><code>parametro_aporte_ley</code> <span class="key pk">PK</span></h3>
+<table>
+<thead><tr><th>Columna</th><th>Tipo</th><th>Nulo</th><th>Por defecto</th><th>Restricciones / notas</th></tr></thead>
+<tbody>
+<tr><td class="code">id</td><td class="mono">SERIAL</td><td class="null">No</td><td></td><td><span class="key pk">PK</span></td></tr>
+<tr><td class="code">tipo_aporte_id</td><td class="mono">INT</td><td class="null">No</td><td></td><td><span class="key fk">FK</span> tipo_aporte_ley(id)</td></tr>
+<tr><td class="code">empresa_id</td><td class="mono">UUID</td><td class="null">Si</td><td></td><td><span class="key fk">FK</span> empresa(id); nulo = parametro general</td></tr>
+<tr><td class="code">vigente_desde</td><td class="mono">DATE</td><td class="null">No</td><td></td><td></td></tr>
+<tr><td class="code">vigente_hasta</td><td class="mono">DATE</td><td class="null">Si</td><td></td><td>Debe ser &gt;= vigente_desde</td></tr>
+<tr><td class="code">porcentaje_empleado</td><td class="mono">NUMERIC(8,4)</td><td class="null">No</td><td class="mono">0</td><td><span class="mono">CHECK &gt;= 0</span></td></tr>
+<tr><td class="code">porcentaje_patronal</td><td class="mono">NUMERIC(8,4)</td><td class="null">No</td><td class="mono">0</td><td><span class="mono">CHECK &gt;= 0</span></td></tr>
+<tr><td class="code">tope_salario_base</td><td class="mono">NUMERIC(14,2)</td><td class="null">Si</td><td></td><td><span class="mono">CHECK (NULL OR &gt;= 0)</span></td></tr>
+<tr><td class="code">activo</td><td class="mono">BOOLEAN</td><td class="null">No</td><td class="mono">TRUE</td><td></td></tr>
+<tr><td class="code">piso_base <span class="badge">008</span></td><td class="mono">NUMERIC(14,2)</td><td class="null">Si</td><td></td><td><span class="mono">CHECK (NULL OR &gt;= 0)</span></td></tr>
+<tr><td class="code">base_legal <span class="badge">008</span></td><td class="mono">VARCHAR(200)</td><td class="null">Si</td><td></td><td>Referencia legal del parametro</td></tr>
+</tbody>
+</table>
+</div>
+
+<div class="table-card">
+<h3><code>afiliacion_ley</code> <span class="key pk">PK</span></h3>
+<table>
+<thead><tr><th>Columna</th><th>Tipo</th><th>Nulo</th><th>Por defecto</th><th>Restricciones / notas</th></tr></thead>
+<tbody>
+<tr><td class="code">id</td><td class="mono">UUID</td><td class="null">No</td><td class="mono">gen_random_uuid()</td><td><span class="key pk">PK</span></td></tr>
+<tr><td class="code">contrato_id</td><td class="mono">UUID</td><td class="null">No</td><td></td><td><span class="key fk">FK</span> contrato(id)</td></tr>
+<tr><td class="code">tipo_aporte_id</td><td class="mono">INT</td><td class="null">No</td><td></td><td><span class="key fk">FK</span> tipo_aporte_ley(id)</td></tr>
+<tr><td class="code">nro_afiliacion</td><td class="mono">VARCHAR(50)</td><td class="null">Si</td><td></td><td></td></tr>
+<tr><td class="code">fecha_afiliacion</td><td class="mono">DATE</td><td class="null">No</td><td></td><td></td></tr>
+<tr><td class="code">fecha_baja</td><td class="mono">DATE</td><td class="null">Si</td><td></td><td>Debe ser &gt;= fecha_afiliacion</td></tr>
+<tr><td class="code">estado</td><td class="mono">estado_afiliacion</td><td class="null">No</td><td class="mono">ACTIVO</td><td>ENUM</td></tr>
+</tbody>
+</table>
+</div>
+
+<h2 class="page-break">5. Periodos de nomina (005_periodos.sql + 008)</h2>
+
+<div class="table-card">
+<h3><code>periodo_nomina</code> <span class="key pk">PK</span></h3>
+<table>
+<thead><tr><th>Columna</th><th>Tipo</th><th>Nulo</th><th>Por defecto</th><th>Restricciones / notas</th></tr></thead>
+<tbody>
+<tr><td class="code">id</td><td class="mono">UUID</td><td class="null">No</td><td class="mono">gen_random_uuid()</td><td><span class="key pk">PK</span></td></tr>
+<tr><td class="code">empresa_id</td><td class="mono">UUID</td><td class="null">No</td><td></td><td><span class="key fk">FK</span> empresa(id)</td></tr>
+<tr><td class="code">frecuencia</td><td class="mono">frecuencia_pago</td><td class="null">No</td><td></td><td>ENUM</td></tr>
+<tr><td class="code">fecha_inicio</td><td class="mono">DATE</td><td class="null">No</td><td></td><td></td></tr>
+<tr><td class="code">fecha_fin</td><td class="mono">DATE</td><td class="null">No</td><td></td><td>Debe ser &gt;= fecha_inicio</td></tr>
+<tr><td class="code">fecha_pago</td><td class="mono">DATE</td><td class="null">Si</td><td></td><td>Debe ser &gt;= fecha_inicio</td></tr>
+<tr><td class="code">estado</td><td class="mono">estado_periodo</td><td class="null">No</td><td class="mono">BORRADOR</td><td>ENUM</td></tr>
+<tr><td class="code">created_at</td><td class="mono">TIMESTAMPTZ</td><td class="null">Si</td><td class="mono">now()</td><td></td></tr>
+<tr><td class="code">descripcion <span class="badge">008</span></td><td class="mono">VARCHAR(200)</td><td class="null">Si</td><td></td><td></td></tr>
+<tr><td class="code">procesado_por <span class="badge">008</span></td><td class="mono">UUID</td><td class="null">Si</td><td></td><td><span class="key fk">FK</span> usuario(id)</td></tr>
+<tr><td class="code">fecha_proceso <span class="badge">008</span></td><td class="mono">TIMESTAMPTZ</td><td class="null">Si</td><td></td><td></td></tr>
+</tbody>
+</table>
+<p class="desc">Restricciones: <span class="mono">chk_periodo_nomina_fechas</span>, <span class="mono">chk_periodo_nomina_pago</span>. Indice: <span class="mono">idx_periodo_nomina_empresa_id</span>, <span class="mono">idx_periodo_nomina_procesado_por</span>.</p>
+</div>
+
+<h2 class="page-break">6. Novedades, horas y prestamos (006_novedades_horas_prestamos.sql)</h2>
+
+<div class="table-card">
+<h3><code>novedad</code> <span class="key pk">PK</span></h3>
+<table>
+<thead><tr><th>Columna</th><th>Tipo</th><th>Nulo</th><th>Por defecto</th><th>Restricciones / notas</th></tr></thead>
+<tbody>
+<tr><td class="code">id</td><td class="mono">UUID</td><td class="null">No</td><td class="mono">gen_random_uuid()</td><td><span class="key pk">PK</span></td></tr>
+<tr><td class="code">empresa_id</td><td class="mono">UUID</td><td class="null">No</td><td></td><td><span class="key fk">FK</span> empresa(id)</td></tr>
+<tr><td class="code">contrato_id</td><td class="mono">UUID</td><td class="null">No</td><td></td><td><span class="key fk">FK</span> contrato(id)</td></tr>
+<tr><td class="code">concepto_id</td><td class="mono">UUID</td><td class="null">No</td><td></td><td><span class="key fk">FK</span> concepto(id)</td></tr>
+<tr><td class="code">periodo_id</td><td class="mono">UUID</td><td class="null">Si</td><td></td><td><span class="key fk">FK</span> periodo_nomina(id)</td></tr>
+<tr><td class="code">cantidad</td><td class="mono">NUMERIC(12,2)</td><td class="null">No</td><td class="mono">1</td><td><span class="mono">CHECK &gt; 0</span></td></tr>
+<tr><td class="code">monto_unitario</td><td class="mono">NUMERIC(14,2)</td><td class="null">No</td><td class="mono">0</td><td><span class="mono">CHECK &gt;= 0</span></td></tr>
+<tr><td class="code">monto_total</td><td class="mono">NUMERIC(14,2)</td><td class="null">No</td><td class="mono">0</td><td><span class="mono">CHECK &gt;= 0</span>; calculado por el servidor</td></tr>
+<tr><td class="code">fecha_novedad</td><td class="mono">DATE</td><td class="null">No</td><td></td><td></td></tr>
+<tr><td class="code">observacion</td><td class="mono">VARCHAR(250)</td><td class="null">Si</td><td></td><td></td></tr>
+<tr><td class="code">estado</td><td class="mono">estado_novedad</td><td class="null">No</td><td class="mono">PENDIENTE</td><td>ENUM</td></tr>
+<tr><td class="code">registrado_por</td><td class="mono">UUID</td><td class="null">Si</td><td></td><td><span class="key fk">FK</span> usuario(id)</td></tr>
+<tr><td class="code">aprobado_por</td><td class="mono">UUID</td><td class="null">Si</td><td></td><td><span class="key fk">FK</span> usuario(id)</td></tr>
+<tr><td class="code">created_at</td><td class="mono">TIMESTAMPTZ</td><td class="null">Si</td><td class="mono">now()</td><td></td></tr>
+</tbody>
+</table>
+</div>
+
+<div class="table-card">
+<h3><code>registro_horas</code> <span class="key pk">PK</span></h3>
+<table>
+<thead><tr><th>Columna</th><th>Tipo</th><th>Nulo</th><th>Por defecto</th><th>Restricciones / notas</th></tr></thead>
+<tbody>
+<tr><td class="code">id</td><td class="mono">UUID</td><td class="null">No</td><td class="mono">gen_random_uuid()</td><td><span class="key pk">PK</span></td></tr>
+<tr><td class="code">empresa_id</td><td class="mono">UUID</td><td class="null">No</td><td></td><td><span class="key fk">FK</span> empresa(id)</td></tr>
+<tr><td class="code">contrato_id</td><td class="mono">UUID</td><td class="null">No</td><td></td><td><span class="key fk">FK</span> contrato(id)</td></tr>
+<tr><td class="code">periodo_id</td><td class="mono">UUID</td><td class="null">Si</td><td></td><td><span class="key fk">FK</span> periodo_nomina(id)</td></tr>
+<tr><td class="code">fecha</td><td class="mono">DATE</td><td class="null">No</td><td></td><td></td></tr>
+<tr><td class="code">tipo_hora</td><td class="mono">tipo_hora</td><td class="null">No</td><td></td><td>ENUM</td></tr>
+<tr><td class="code">horas</td><td class="mono">NUMERIC(6,2)</td><td class="null">No</td><td></td><td><span class="mono">CHECK &gt; 0</span></td></tr>
+<tr><td class="code">factor_recargo</td><td class="mono">NUMERIC(6,4)</td><td class="null">No</td><td class="mono">1.0000</td><td><span class="mono">CHECK &gt; 0</span></td></tr>
+<tr><td class="code">descripcion</td><td class="mono">VARCHAR(200)</td><td class="null">Si</td><td></td><td></td></tr>
+<tr><td class="code">estado</td><td class="mono">estado_registro_horas</td><td class="null">No</td><td class="mono">PENDIENTE</td><td>ENUM</td></tr>
+<tr><td class="code">registrado_por</td><td class="mono">UUID</td><td class="null">Si</td><td></td><td><span class="key fk">FK</span> usuario(id)</td></tr>
+<tr><td class="code">aprobado_por</td><td class="mono">UUID</td><td class="null">Si</td><td></td><td><span class="key fk">FK</span> usuario(id)</td></tr>
+<tr><td class="code">created_at</td><td class="mono">TIMESTAMPTZ</td><td class="null">Si</td><td class="mono">now()</td><td></td></tr>
+</tbody>
+</table>
+</div>
+
+<div class="table-card">
+<h3><code>prestamo</code> <span class="key pk">PK</span></h3>
+<table>
+<thead><tr><th>Columna</th><th>Tipo</th><th>Nulo</th><th>Por defecto</th><th>Restricciones / notas</th></tr></thead>
+<tbody>
+<tr><td class="code">id</td><td class="mono">UUID</td><td class="null">No</td><td class="mono">gen_random_uuid()</td><td><span class="key pk">PK</span></td></tr>
+<tr><td class="code">empresa_id</td><td class="mono">UUID</td><td class="null">No</td><td></td><td><span class="key fk">FK</span> empresa(id)</td></tr>
+<tr><td class="code">contrato_id</td><td class="mono">UUID</td><td class="null">No</td><td></td><td><span class="key fk">FK</span> contrato(id)</td></tr>
+<tr><td class="code">concepto_id</td><td class="mono">UUID</td><td class="null">No</td><td></td><td><span class="key fk">FK</span> concepto(id)</td></tr>
+<tr><td class="code">monto_aprobado</td><td class="mono">NUMERIC(14,2)</td><td class="null">No</td><td></td><td><span class="mono">CHECK &gt; 0</span></td></tr>
+<tr><td class="code">saldo_pendiente</td><td class="mono">NUMERIC(14,2)</td><td class="null">No</td><td></td><td><span class="mono">CHECK &gt;= 0</span></td></tr>
+<tr><td class="code">nro_cuotas</td><td class="mono">SMALLINT</td><td class="null">No</td><td></td><td><span class="mono">CHECK &gt; 0</span></td></tr>
+<tr><td class="code">modalidad_descuento</td><td class="mono">modalidad_descuento</td><td class="null">No</td><td></td><td>ENUM</td></tr>
+<tr><td class="code">valor_cuota</td><td class="mono">NUMERIC(14,2)</td><td class="null">No</td><td></td><td><span class="mono">CHECK &gt;= 0</span></td></tr>
+<tr><td class="code">fecha_aprobacion</td><td class="mono">DATE</td><td class="null">No</td><td></td><td></td></tr>
+<tr><td class="code">fecha_inicio_descuento</td><td class="mono">DATE</td><td class="null">No</td><td></td><td></td></tr>
+<tr><td class="code">estado</td><td class="mono">estado_prestamo</td><td class="null">No</td><td class="mono">SOLICITADO</td><td>ENUM</td></tr>
+<tr><td class="code">observacion</td><td class="mono">VARCHAR(250)</td><td class="null">Si</td><td></td><td></td></tr>
+<tr><td class="code">created_at</td><td class="mono">TIMESTAMPTZ</td><td class="null">Si</td><td class="mono">now()</td><td></td></tr>
+</tbody>
+</table>
+</div>
+
+<div class="table-card">
+<h3><code>cuota_prestamo</code> <span class="key pk">PK</span></h3>
+<table>
+<thead><tr><th>Columna</th><th>Tipo</th><th>Nulo</th><th>Por defecto</th><th>Restricciones / notas</th></tr></thead>
+<tbody>
+<tr><td class="code">id</td><td class="mono">UUID</td><td class="null">No</td><td class="mono">gen_random_uuid()</td><td><span class="key pk">PK</span></td></tr>
+<tr><td class="code">prestamo_id</td><td class="mono">UUID</td><td class="null">No</td><td></td><td><span class="key fk">FK</span> prestamo(id)</td></tr>
+<tr><td class="code">nro_cuota</td><td class="mono">SMALLINT</td><td class="null">No</td><td></td><td><span class="mono">CHECK &gt; 0</span>; unico con prestamo_id</td></tr>
+<tr><td class="code">periodo_id</td><td class="mono">UUID</td><td class="null">Si</td><td></td><td><span class="key fk">FK</span> periodo_nomina(id)</td></tr>
+<tr><td class="code">fecha_vencimiento</td><td class="mono">DATE</td><td class="null">No</td><td></td><td></td></tr>
+<tr><td class="code">monto_cuota</td><td class="mono">NUMERIC(14,2)</td><td class="null">No</td><td></td><td><span class="mono">CHECK &gt;= 0</span></td></tr>
+<tr><td class="code">monto_descontado</td><td class="mono">NUMERIC(14,2)</td><td class="null">No</td><td class="mono">0</td><td><span class="mono">CHECK &gt;= 0</span></td></tr>
+<tr><td class="code">estado</td><td class="mono">estado_cuota</td><td class="null">No</td><td class="mono">PENDIENTE</td><td>ENUM</td></tr>
+</tbody>
+</table>
+<p class="desc">Restriccion: <span class="mono">UNIQUE (prestamo_id, nro_cuota)</span>.</p>
+</div>
+
+<h2 class="page-break">7. Prenomina y recibos (007_prenomina_recibos.sql + 008)</h2>
+
+<div class="table-card">
+<h3><code>ejecucion_prenomina</code> <span class="key pk">PK</span></h3>
+<table>
+<thead><tr><th>Columna</th><th>Tipo</th><th>Nulo</th><th>Por defecto</th><th>Restricciones / notas</th></tr></thead>
+<tbody>
+<tr><td class="code">id</td><td class="mono">UUID</td><td class="null">No</td><td class="mono">gen_random_uuid()</td><td><span class="key pk">PK</span></td></tr>
+<tr><td class="code">empresa_id</td><td class="mono">UUID</td><td class="null">No</td><td></td><td><span class="key fk">FK</span> empresa(id)</td></tr>
+<tr><td class="code">periodo_id</td><td class="mono">UUID</td><td class="null">No</td><td></td><td><span class="key fk">FK</span> periodo_nomina(id)</td></tr>
+<tr><td class="code">numero_ejecucion</td><td class="mono">INT</td><td class="null">No</td><td class="mono">1</td><td><span class="mono">CHECK &gt; 0</span>; unico con periodo_id</td></tr>
+<tr><td class="code">estado</td><td class="mono">estado_ejecucion</td><td class="null">No</td><td class="mono">CALCULADA</td><td>ENUM</td></tr>
+<tr><td class="code">observacion</td><td class="mono">VARCHAR(250)</td><td class="null">Si</td><td></td><td></td></tr>
+<tr><td class="code">calculado_por</td><td class="mono">UUID</td><td class="null">Si</td><td></td><td><span class="key fk">FK</span> usuario(id)</td></tr>
+<tr><td class="code">aprobado_por</td><td class="mono">UUID</td><td class="null">Si</td><td></td><td><span class="key fk">FK</span> usuario(id)</td></tr>
+<tr><td class="code">fecha_calculo</td><td class="mono">TIMESTAMPTZ</td><td class="null">Si</td><td class="mono">now()</td><td></td></tr>
+<tr><td class="code">fecha_aprobacion</td><td class="mono">TIMESTAMPTZ</td><td class="null">Si</td><td></td><td></td></tr>
+</tbody>
+</table>
+<p class="desc">Restriccion: <span class="mono">UNIQUE (periodo_id, numero_ejecucion)</span>.</p>
+</div>
+
+<div class="table-card">
+<h3><code>resultado_prenomina</code> <span class="key pk">PK</span></h3>
+<table>
+<thead><tr><th>Columna</th><th>Tipo</th><th>Nulo</th><th>Por defecto</th><th>Restricciones / notas</th></tr></thead>
+<tbody>
+<tr><td class="code">id</td><td class="mono">UUID</td><td class="null">No</td><td class="mono">gen_random_uuid()</td><td><span class="key pk">PK</span></td></tr>
+<tr><td class="code">ejecucion_id</td><td class="mono">UUID</td><td class="null">No</td><td></td><td><span class="key fk">FK</span> ejecucion_prenomina(id)</td></tr>
+<tr><td class="code">contrato_id</td><td class="mono">UUID</td><td class="null">No</td><td></td><td><span class="key fk">FK</span> contrato(id)</td></tr>
+<tr><td class="code">salario_base_periodo</td><td class="mono">NUMERIC(14,2)</td><td class="null">No</td><td class="mono">0</td><td><span class="mono">CHECK &gt;= 0</span></td></tr>
+<tr><td class="code">total_asignaciones</td><td class="mono">NUMERIC(14,2)</td><td class="null">No</td><td class="mono">0</td><td><span class="mono">CHECK &gt;= 0</span></td></tr>
+<tr><td class="code">total_deducciones</td><td class="mono">NUMERIC(14,2)</td><td class="null">No</td><td class="mono">0</td><td><span class="mono">CHECK &gt;= 0</span></td></tr>
+<tr><td class="code">total_aportes_patronales</td><td class="mono">NUMERIC(14,2)</td><td class="null">No</td><td class="mono">0</td><td><span class="mono">CHECK &gt;= 0</span></td></tr>
+<tr><td class="code">neto_a_pagar</td><td class="mono">NUMERIC(14,2)</td><td class="null">No</td><td class="mono">0</td><td><span class="mono">CHECK &gt;= 0</span></td></tr>
+<tr><td class="code">observacion</td><td class="mono">VARCHAR(250)</td><td class="null">Si</td><td></td><td></td></tr>
+</tbody>
+</table>
+<p class="desc">Restriccion: <span class="mono">UNIQUE (ejecucion_id, contrato_id)</span>.</p>
+</div>
+
+<div class="table-card">
+<h3><code>detalle_prenomina</code> <span class="key pk">PK</span></h3>
+<table>
+<thead><tr><th>Columna</th><th>Tipo</th><th>Nulo</th><th>Por defecto</th><th>Restricciones / notas</th></tr></thead>
+<tbody>
+<tr><td class="code">id</td><td class="mono">UUID</td><td class="null">No</td><td class="mono">gen_random_uuid()</td><td><span class="key pk">PK</span></td></tr>
+<tr><td class="code">resultado_id</td><td class="mono">UUID</td><td class="null">No</td><td></td><td><span class="key fk">FK</span> resultado_prenomina(id)</td></tr>
+<tr><td class="code">concepto_id</td><td class="mono">UUID</td><td class="null">No</td><td></td><td><span class="key fk">FK</span> concepto(id)</td></tr>
+<tr><td class="code">naturaleza</td><td class="mono">naturaleza_concepto</td><td class="null">No</td><td></td><td>ENUM</td></tr>
+<tr><td class="code">cantidad</td><td class="mono">NUMERIC(12,2)</td><td class="null">No</td><td class="mono">1</td><td><span class="mono">CHECK &gt;= 0</span></td></tr>
+<tr><td class="code">monto_unitario</td><td class="mono">NUMERIC(14,2)</td><td class="null">No</td><td class="mono">0</td><td><span class="mono">CHECK &gt;= 0</span></td></tr>
+<tr><td class="code">monto_total</td><td class="mono">NUMERIC(14,2)</td><td class="null">No</td><td class="mono">0</td><td><span class="mono">CHECK &gt;= 0</span></td></tr>
+<tr><td class="code">origen</td><td class="mono">VARCHAR(50)</td><td class="null">Si</td><td></td><td>Origen del calculo</td></tr>
+<tr><td class="code">cuota_prestamo_id</td><td class="mono">UUID</td><td class="null">Si</td><td></td><td><span class="key fk">FK</span> cuota_prestamo(id)</td></tr>
+<tr><td class="code">novedad_id <span class="badge">008</span></td><td class="mono">UUID</td><td class="null">Si</td><td></td><td><span class="key fk">FK</span> novedad(id)</td></tr>
+<tr><td class="code">concepto_persona_id <span class="badge">008</span></td><td class="mono">UUID</td><td class="null">Si</td><td></td><td><span class="key fk">FK</span> concepto_persona(id)</td></tr>
+<tr><td class="code">parametro_aporte_id <span class="badge">008</span></td><td class="mono">INT</td><td class="null">Si</td><td></td><td><span class="key fk">FK</span> parametro_aporte_ley(id)</td></tr>
+<tr><td class="code">base_calculo <span class="badge">008</span></td><td class="mono">NUMERIC(14,2)</td><td class="null">Si</td><td></td><td>Base usada en el calculo</td></tr>
+<tr><td class="code">tasa_aplicada <span class="badge">008</span></td><td class="mono">NUMERIC(8,4)</td><td class="null">Si</td><td></td><td>Tasa aplicada</td></tr>
+</tbody>
+</table>
+</div>
+
+<div class="table-card">
+<h3><code>recibo_pago</code> <span class="key pk">PK</span></h3>
+<table>
+<thead><tr><th>Columna</th><th>Tipo</th><th>Nulo</th><th>Por defecto</th><th>Restricciones / notas</th></tr></thead>
+<tbody>
+<tr><td class="code">id</td><td class="mono">UUID</td><td class="null">No</td><td class="mono">gen_random_uuid()</td><td><span class="key pk">PK</span></td></tr>
+<tr><td class="code">empresa_id</td><td class="mono">UUID</td><td class="null">No</td><td></td><td><span class="key fk">FK</span> empresa(id)</td></tr>
+<tr><td class="code">periodo_id</td><td class="mono">UUID</td><td class="null">No</td><td></td><td><span class="key fk">FK</span> periodo_nomina(id)</td></tr>
+<tr><td class="code">contrato_id</td><td class="mono">UUID</td><td class="null">No</td><td></td><td><span class="key fk">FK</span> contrato(id)</td></tr>
+<tr><td class="code">ejecucion_id</td><td class="mono">UUID</td><td class="null">Si</td><td></td><td><span class="key fk">FK</span> ejecucion_prenomina(id)</td></tr>
+<tr><td class="code">total_asignaciones</td><td class="mono">NUMERIC(14,2)</td><td class="null">No</td><td class="mono">0</td><td><span class="mono">CHECK &gt;= 0</span></td></tr>
+<tr><td class="code">total_deducciones</td><td class="mono">NUMERIC(14,2)</td><td class="null">No</td><td class="mono">0</td><td><span class="mono">CHECK &gt;= 0</span></td></tr>
+<tr><td class="code">total_aportes_patronales</td><td class="mono">NUMERIC(14,2)</td><td class="null">No</td><td class="mono">0</td><td><span class="mono">CHECK &gt;= 0</span></td></tr>
+<tr><td class="code">neto_pagar</td><td class="mono">NUMERIC(14,2)</td><td class="null">No</td><td class="mono">0</td><td><span class="mono">CHECK &gt;= 0</span></td></tr>
+<tr><td class="code">metodo_pago</td><td class="mono">metodo_pago</td><td class="null">Si</td><td></td><td>ENUM</td></tr>
+<tr><td class="code">referencia_pago</td><td class="mono">VARCHAR(100)</td><td class="null">Si</td><td></td><td></td></tr>
+<tr><td class="code">fecha_pago</td><td class="mono">TIMESTAMPTZ</td><td class="null">Si</td><td></td><td></td></tr>
+<tr><td class="code">estado</td><td class="mono">estado_recibo</td><td class="null">No</td><td class="mono">PENDIENTE</td><td>ENUM</td></tr>
+<tr><td class="code">created_at</td><td class="mono">TIMESTAMPTZ</td><td class="null">Si</td><td class="mono">now()</td><td></td></tr>
+<tr><td class="code">cuenta_bancaria_id <span class="badge">008</span></td><td class="mono">UUID</td><td class="null">Si</td><td></td><td><span class="key fk">FK</span> cuenta_bancaria(id)</td></tr>
+<tr><td class="code">pagado_por <span class="badge">008</span></td><td class="mono">UUID</td><td class="null">Si</td><td></td><td><span class="key fk">FK</span> usuario(id)</td></tr>
+<tr><td class="code">fecha_emision <span class="badge">008</span></td><td class="mono">DATE</td><td class="null">Si</td><td></td><td></td></tr>
+</tbody>
+</table>
+<p class="desc">Restriccion: <span class="mono">UNIQUE (periodo_id, contrato_id)</span>.</p>
+</div>
+
+<div class="table-card">
+<h3><code>detalle_recibo</code> <span class="key pk">PK</span></h3>
+<table>
+<thead><tr><th>Columna</th><th>Tipo</th><th>Nulo</th><th>Por defecto</th><th>Restricciones / notas</th></tr></thead>
+<tbody>
+<tr><td class="code">id</td><td class="mono">UUID</td><td class="null">No</td><td class="mono">gen_random_uuid()</td><td><span class="key pk">PK</span></td></tr>
+<tr><td class="code">recibo_id</td><td class="mono">UUID</td><td class="null">No</td><td></td><td><span class="key fk">FK</span> recibo_pago(id)</td></tr>
+<tr><td class="code">concepto_id</td><td class="mono">UUID</td><td class="null">No</td><td></td><td><span class="key fk">FK</span> concepto(id)</td></tr>
+<tr><td class="code">naturaleza</td><td class="mono">naturaleza_concepto</td><td class="null">No</td><td></td><td>ENUM</td></tr>
+<tr><td class="code">cantidad</td><td class="mono">NUMERIC(12,2)</td><td class="null">No</td><td class="mono">1</td><td><span class="mono">CHECK &gt;= 0</span></td></tr>
+<tr><td class="code">monto_unitario</td><td class="mono">NUMERIC(14,2)</td><td class="null">No</td><td class="mono">0</td><td><span class="mono">CHECK &gt;= 0</span></td></tr>
+<tr><td class="code">monto_total</td><td class="mono">NUMERIC(14,2)</td><td class="null">No</td><td class="mono">0</td><td><span class="mono">CHECK &gt;= 0</span></td></tr>
+<tr><td class="code">cuota_prestamo_id</td><td class="mono">UUID</td><td class="null">Si</td><td></td><td><span class="key fk">FK</span> cuota_prestamo(id)</td></tr>
+<tr><td class="code">novedad_id <span class="badge">008</span></td><td class="mono">UUID</td><td class="null">Si</td><td></td><td><span class="key fk">FK</span> novedad(id)</td></tr>
+<tr><td class="code">concepto_persona_id <span class="badge">008</span></td><td class="mono">UUID</td><td class="null">Si</td><td></td><td><span class="key fk">FK</span> concepto_persona(id)</td></tr>
+<tr><td class="code">parametro_aporte_id <span class="badge">008</span></td><td class="mono">INT</td><td class="null">Si</td><td></td><td><span class="key fk">FK</span> parametro_aporte_ley(id)</td></tr>
+<tr><td class="code">base_calculo <span class="badge">008</span></td><td class="mono">NUMERIC(14,2)</td><td class="null">Si</td><td></td><td></td></tr>
+<tr><td class="code">tasa_aplicada <span class="badge">008</span></td><td class="mono">NUMERIC(8,4)</td><td class="null">Si</td><td></td><td></td></tr>
+</tbody>
+</table>
+</div>
+
+<h2 class="page-break">8. Relaciones principales</h2>
+<ul>
+  <li><strong>Empresa</strong> agrupa persona, perfil, usuario, cargo, contrato, concepto, periodo, novedad, registro de horas, prestamo, ejecucion de prenomina y recibo.</li>
+  <li><strong>Persona</strong> pertenece a una empresa y puede tener cuentas bancarias y un usuario.</li>
+  <li><strong>Usuario</strong> se asocia a perfiles mediante <span class="mono">usuario_perfil</span>; los permisos cuelgan de <span class="mono">permiso_opcion</span> y <span class="mono">permiso_metodo</span>.</li>
+  <li><strong>Contrato</strong> une persona, cargo, tipo y frecuencia de pago; guarda historial de salario en <span class="mono">contrato_salario</span>.</li>
+  <li><strong>Concepto</strong> se asigna a contratos por <span class="mono">concepto_persona</span> y se usa en novedades, prestamos y detalles de prenomina/recibo.</li>
+  <li><strong>Tipo_aporte_ley</strong> referencia los conceptos de deduccion y patronal; <span class="mono">parametro_aporte_ley</span> guarda porcentajes, topes y vigencia por pais o empresa.</li>
+  <li><strong>Afiliacion_ley</strong> registra la afiliacion de un contrato a un tipo de aporte.</li>
+  <li><strong>Periodo_nomina</strong> contiene ejecuciones, novedades, horas, cuotas y recibos.</li>
+  <li><strong>Ejecucion_prenomina</strong> agrupa resultados por contrato; cada resultado tiene detalles de prenomina.</li>
+  <li><strong>Recibo_pago</strong> congela el resultado y tiene detalles de recibo; se relaciona con cuenta bancaria y usuario que paga.</li>
+  <li><strong>Prestamo</strong> genera cuotas; cada cuota puede descontarse en un detalle de prenomina o de recibo.</li>
+</ul>
+
+<div class="note">
+  <strong>Cadena de calculo:</strong> novedades y horas aprobadas + conceptos asignados + salario + prestamos alimentan la prenomina. El neto del empleado surge de asignaciones menos deducciones; los aportes patronales se registran aparte y no se descuentan al empleado. Al procesar, los recibos, los estados de novedad/horas, las cuotas y el periodo se actualizan en una sola transaccion.
+</div>
+
+<footer class="end">
+  Sistema de Nomina Multiempresa - Modelo de datos alineado a las migraciones 001 a 008.
+  Documento generado para la tarea C2. Mantener sincronizado con <span class="mono">server/db/migrations/</span>.
+</footer>
+
+</div>
+</body>
+</html>

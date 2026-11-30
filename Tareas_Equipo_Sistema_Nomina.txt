@@ -1,0 +1,257 @@
+=====================================================================
+SISTEMA DE NOMINA MULTIEMPRESA - REPARTO DE TAREAS (3 PERSONAS)
+=====================================================================
+
+Como usar este documento:
+- Hay 3 frentes (A, B y C). Cada persona toma uno.
+- "Depende de" significa que esa tarea espera a que otra termine.
+- Las tareas sin dependencia se pueden empezar YA, en paralelo.
+- Cuando alguien termine su frente, toma una tarea de la lista de
+  RELEVO o ayuda a quien vaya mas atrasado.
+
+Asignacion (escriban los nombres):
+  Frente A (datos de entrada de la nomina) : ______________________
+  Frente B (motor de nomina)               : ______________________
+  Frente C (seguridad, recibos y calidad)  : ______________________
+
+
+=====================================================================
+0. ANTES DE EMPEZAR (LOS TRES)
+=====================================================================
+
+GIT
+- Una rama por tarea y un pull request. Nadie sube directo a main.
+- Antes de empezar cada tarea: git pull.
+- Nombres de rama sugeridos: a1-novedades-horas, b2-calculo-nomina, etc.
+
+BASE DE DATOS (NEON)
+- Cada uno crea su propia branch de la base de datos en Neon y pone su
+  cadena de conexion en su server/.env.
+- El archivo .env NO se sube nunca a git. Si alguna vez se compartio con
+  credenciales reales, cambien la contrasena de la base de datos.
+
+ARCHIVOS COMPARTIDOS (AVISAR AL GRUPO ANTES DE TOCARLOS)
+Estos archivos son los que mas provocan conflictos:
+- server/src/routes/index.js
+- client/src/AppShell.jsx
+- client/src/config/navigation.config.js
+- client/src/config/status.config.js
+- package.json y pnpm-lock.yaml (cliente y servidor)
+- Las migraciones de server/db/migrations/
+
+MIGRACIONES
+- Casi no deberian hacer falta mas. Si alguien necesita una, avise antes
+  y reserve el numero (009 para uno, 010 para otro).
+- Nunca se editan las migraciones 001 a 008 (ya estan aplicadas).
+  Los cambios se hacen con una migracion nueva y solo ADITIVA.
+
+CONVENCIONES DEL PROYECTO
+- Gestor de paquetes: pnpm (nunca npm ni yarn).
+- No instalar dependencias sin avisar al grupo.
+- Backend: rutas -> controlador -> servicio -> validador.
+- Respuestas del servidor: { ok, data, message }.
+- Errores de PostgreSQL: 23505 -> 409, 23503 -> 400.
+- Todo endpoint filtra por la empresa de la sesion (header
+  x-empresa-id); si falta responde 400.
+- Frontend: los hooks usan services/api.js (nunca fetch directo).
+- DataTable: las columnas con render reciben (valor, fila, indice).
+- Colores solo con variables del tema (nunca hexadecimales en
+  componentes).
+- Archivos en UTF-8 sin BOM. No escribir archivos con redirecciones de
+  PowerShell (>), corrompen los acentos.
+
+PARA DAR UNA TAREA POR TERMINADA
+1. pnpm lint (cliente): maximo 3 avisos (los 3 contextos).
+2. pnpm build (cliente) sin errores.
+3. node --check de cada archivo del servidor que se toque.
+4. Probar en el navegador, con la consola abierta (F12) sin errores
+   en rojo.
+5. Pull request con una lista de lo que se hizo y como probarlo.
+
+
+=====================================================================
+FRENTE A - DATOS DE ENTRADA DE LA NOMINA
+=====================================================================
+
+A1. NOVEDADES Y REGISTRO DE HORAS (Fase D.2)
+    - CRUD de novedades y de registro de horas con filtros.
+    - Flujo de estados: PENDIENTE -> APROBADA/RECHAZADA (reabrir:
+      RECHAZADA -> PENDIENTE). APLICADA y PROCESADO solo los pone el
+      proceso de nomina, nunca la API de usuario.
+    - El servidor calcula monto_total = cantidad x monto_unitario.
+    - registrado_por y aprobado_por salen del usuario de la sesion.
+    - No se crean ni editan novedades de periodos que no esten en
+      BORRADOR.
+    - Maximo 24 horas por contrato y por dia.
+    - Factor de recargo por defecto: 1.0 ordinarias, 1.5 extras.
+    Depende de: nada.
+
+A2. APORTES DE LEY Y AFILIACIONES (Fase D.3)
+    - Tipos de aporte y sus parametros (porcentajes, topes, vigencia),
+      editables desde la pantalla.
+    - Afiliaciones por contrato (IVSS, FAOV, etc.).
+    - Valores ya cargados por defecto (por confirmar):
+        IVSS          4 % empleado / 9 % patrono
+        Paro forzoso  0,5 % empleado / 2 % patrono
+        FAOV          1 % empleado / 2 % patrono
+        INCES         0 % empleado / 2 % patrono
+    Depende de: nada.
+
+A3. PRESTAMOS Y CUOTAS
+    - Crear prestamo con cuota fija y sin interes (monto / numero de
+      cuotas).
+    - Generar la tabla de cuotas al crear el prestamo.
+    - Estados de prestamo y de cuota segun los enums.
+    Depende de: nada.
+
+A4. DATOS DE DEMOSTRACION
+    - Script idempotente con unos 5 empleados con contrato, novedades,
+      horas y un prestamo, para poder mostrar el sistema al profesor.
+    Depende de: A1, A2 y A3.
+
+
+=====================================================================
+FRENTE B - MOTOR DE NOMINA
+=====================================================================
+
+B1. PERIODOS DE NOMINA
+    - Crear, editar, anular y cambiar de estado un periodo, con su
+      pantalla.
+    - Estados: BORRADOR, PRENOMINA, PROCESADO, PAGADO, ANULADO.
+    - Validar que no se solapen periodos de la misma frecuencia.
+    Depende de: nada.
+
+B2. FUNCIONES DE CALCULO CON PRUEBAS
+    - Funciones puras, sin base de datos ni pantalla, con pruebas
+      automaticas (usar el ejecutor de pruebas integrado de Node, sin
+      instalar nada):
+        * salario del periodo segun frecuencia
+        * horas ordinarias y extras
+        * aportes de ley (con tope si existe)
+        * neto a pagar
+    - Reglas por defecto (ver seccion "Reglas de nomina").
+    Depende de: nada.
+
+B3. PRENOMINA
+    - Calcular, recalcular, aprobar y descartar una prenomina por
+      periodo, con su pantalla.
+    - Se integra por partes: primero salario y conceptos asignados;
+      luego novedades y horas (A1), aportes (A2) y prestamos (A3).
+    - Importante: el neto = asignaciones - deducciones. Los aportes
+      patronales se registran aparte y NO se le restan al empleado
+      (distinguir por tipo_concepto, no por naturaleza).
+    - Buscar los conceptos de ley por CODIGO dentro de la empresa
+      (DED_IVSS, PAT_IVSS, etc.).
+    Depende de: B1 y B2.
+
+B4. PROCESAR LA NOMINA
+    - Congelar el calculo y generar los recibos con su detalle.
+    - Todo en UNA transaccion: recibos, novedades -> APLICADA, horas ->
+      PROCESADO, cuotas -> DESCONTADA, periodo -> PROCESADO.
+    - Si algo falla, no debe quedar nada guardado.
+    Depende de: B3.
+
+B5. PAGAR
+    - Marcar recibos como pagados, con metodo de pago y referencia.
+    - Cuando todos esten pagados, el periodo pasa a PAGADO.
+    Depende de: B4.
+
+
+=====================================================================
+FRENTE C - SEGURIDAD, RECIBOS Y CALIDAD
+=====================================================================
+
+C1. SEGURIDAD: USUARIOS, PERFILES Y PERMISOS
+    - CRUD de usuarios (con clave inicial y debe_cambiar_clave),
+      perfiles y asignacion de permisos por opcion.
+    - Registrar la ruta /seguridad en RUTAS_APP con su opcion
+      SEGURIDAD (hoy solo existe en el menu).
+    - Proteger: no permitir que un usuario se quite sus propios
+      permisos de administrador.
+    Depende de: nada.
+
+C2. DOCUMENTACION
+    - Actualizar el PDF del modelo de datos para que coincida con la
+      base real (migraciones 001 a 008).
+    - README de instalacion: requisitos, .env, migrar, sembrar,
+      arrancar servidor y cliente.
+    - Archivo CONVENCIONES.md en la raiz con las reglas de la seccion 0.
+    Depende de: nada.
+
+C3. RECIBO DE PAGO
+    - Listado de recibos con datos reales, vista de detalle,
+      impresion y exportacion a PDF.
+    Depende de: B4.
+
+C4. DASHBOARD CON DATOS REALES DE NOMINA
+    - Total de nomina del periodo, recibos pendientes y pagados,
+      evolucion de periodos.
+    Depende de: B4.
+
+C5. AUTENTICACION REAL CON TOKEN
+    - Hoy el servidor identifica al usuario con el header x-usuario-id,
+      que cualquiera puede falsificar. Reemplazarlo por una sesion
+      firmada (token) y aplicar el control de permisos en el servidor.
+    - Toca TODAS las rutas: hacerlo en una ventana acordada, cuando los
+      tres tengan sus pull requests integrados.
+    Depende de: C1.
+
+
+=====================================================================
+RELEVO (QUIEN TERMINE PRIMERO TOMA UNA)
+=====================================================================
+
+R1. Ocultar "Nueva empresa" si se decide que cada usuario administra
+    una sola empresa.
+R2. Revisar en el navegador las 18 pantallas, en celular y escritorio.
+R3. Quitar el BOM de tres archivos: server/src/controllers/
+    cargos.controller.js, server/src/services/cargos.service.js y
+    server/src/routes/rrhh-contratos.routes.js.
+R4. Pantalla de cambio obligatorio de clave (mejora futura).
+
+
+=====================================================================
+AL FINAL (LOS TRES)
+=====================================================================
+
+1. Prueba de punta a punta: crear periodo, calcular prenomina,
+   procesar, generar recibos y pagar.
+2. Ajustar las reglas con las respuestas del profesor.
+3. Demostracion.
+
+
+=====================================================================
+REGLAS DE NOMINA (VALORES POR DEFECTO, POR CONFIRMAR)
+=====================================================================
+
+Confirmado por el profesor:
+- Un solo contrato vigente por empleado.
+- Las horas extra van como una linea aparte en el recibo.
+- Para sueldo fijo el calculo es "sencillo".
+
+Por defecto (quedan como parametros editables, marcados "por confirmar"):
+- Sueldo fijo mensual: se paga el sueldo completo.
+- Sueldo fijo quincenal: la mitad del sueldo mensual.
+- Sueldo fijo semanal: sueldo mensual x 12 / 52.
+- Valor de la hora normal: sueldo mensual / 30 / 8.
+- Hora extra: valor de la hora normal x 1,5 (recargo de 50 %).
+- Pago por horas: horas ordinarias x tarifa; las extras aparte con el
+  mismo recargo. En ese caso el monto del contrato es la tarifa por
+  hora.
+- Aportes de ley: los porcentajes de la tarea A2, sin topes hasta que
+  se confirmen.
+- Fuera del alcance por ahora: ISLR, vacaciones, utilidades y
+  prestaciones sociales.
+
+Preguntas todavia sin respuesta del profesor:
+- Valor del recargo de las horas extra (50 %?) y bono nocturno.
+- Como se paga a quien cobra por horas.
+- Semanal: sueldo x 12 / 52 o sueldo / 4.
+- Porcentajes y topes de los aportes de ley.
+- Si los bonos entran en la base de los aportes.
+- Si se calculan vacaciones, utilidades, prestaciones e ISLR.
+- Interes de los prestamos.
+
+Nota: los porcentajes de ley de este documento se tomaron de fuentes
+secundarias y deben confirmarse con el profesor o un contador antes de
+darlos por definitivos.
