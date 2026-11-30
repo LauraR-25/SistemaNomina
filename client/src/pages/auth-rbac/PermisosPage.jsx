@@ -1,173 +1,94 @@
-import { useMemo, useState } from 'react';
+﻿import { useEffect, useMemo, useState } from 'react';
 import { PermisosTree } from '../../components/auth-rbac/PermisosTree/index.js';
-import {
-  Badge,
-  Button,
-  PageHeader,
-  Switch,
-} from '../../components/common/index.js';
-import { usePermisos } from '../../hooks/auth-rbac/usePermisos.js';
+import { Badge, Button, PageHeader, Switch } from '../../components/common/index.js';
+import { useSeguridad } from '../../hooks/auth-rbac/useSeguridad.js';
 import { useNotificacion } from '../../hooks/ui/useNotificacion.js';
 import cx from '../../utils/cx.js';
-import {
-  crearModeloPermisosPage,
-  generarOpcionesLocales,
-  seleccionDemostracionPermisos,
-} from './permisosPage.model.js';
-import { generarPerfilesLocales } from './perfilesPage.model.js';
 import styles from './PermisosPage.module.css';
 
 export function PermisosPage({ onNavegar }) {
   const { notificar } = useNotificacion();
-  const { perfiles, opciones } = usePermisos();
-
-  const perfilesDisponibles = useMemo(
-    () => generarPerfilesLocales(perfiles),
-    [perfiles]
-  );
-  const opcionesLocales = useMemo(
-    () => generarOpcionesLocales(opciones),
-    [opciones]
-  );
-
-  const indicePerfilInicial = perfilesDisponibles.length > 0 ? 0 : -1;
-  const [perfilId, setPerfilId] = useState(() =>
-    indicePerfilInicial >= 0
-      ? String(perfilesDisponibles[0].id)
-      : null
-  );
-  const [seleccionados, setSeleccionados] = useState(() =>
-    Array.from(
-      new Set(
-        seleccionDemostracionPermisos(
-          opcionesLocales,
-          indicePerfilInicial
-        ).map(String)
-      )
-    )
-  );
+  const { perfiles, opciones, loading, error, cargarPerfiles, cargarOpciones, cargarPermisos, guardarPermisos } = useSeguridad();
+  const [perfilId, setPerfilId] = useState(null);
+  const [seleccionados, setSeleccionados] = useState([]);
   const [soloLectura, setSoloLectura] = useState(false);
 
-  const indicePerfil = perfilesDisponibles.findIndex(
-    (perfil) => String(perfil.id) === String(perfilId)
-  );
-  const indicePerfilActivo = indicePerfil >= 0 ? indicePerfil : 0;
+  useEffect(() => {
+    cargarPerfiles();
+    cargarOpciones();
+  }, [cargarPerfiles, cargarOpciones]);
 
-  const modeloPagina = useMemo(
-    () => crearModeloPermisosPage(opcionesLocales, seleccionados),
-    [opcionesLocales, seleccionados]
-  );
+  const perfilIdActivo = perfilId ?? (perfiles[0] ? String(perfiles[0].id) : null);
 
-  const perfilActivo = perfilesDisponibles[indicePerfilActivo] ?? null;
-
-  function cambiarPerfil(indice, id) {
-    const idTexto = String(id);
-    setPerfilId(idTexto);
-    if (idTexto === String(perfilId)) return;
-
-    setSeleccionados(
-      Array.from(
-        new Set(
-          seleccionDemostracionPermisos(opcionesLocales, indice).map(String)
-        )
-      )
-    );
-  }
-
-  function cambiarSeleccion(nuevos) {
-    const normalizados = Array.from(
-      new Set((nuevos ?? []).map(String))
-    );
-
-    setSeleccionados(normalizados);
-  }
-
-  function guardarPermisos() {
-    notificar({
-      tipo: 'info',
-      titulo: 'Permisos pendientes de guardar',
-      mensaje: `El endpoint de permisos del perfil "${
-        perfilActivo?.nombre_perfil ?? '—'
-      }" aún está pendiente.`,
+  useEffect(() => {
+    if (!perfilIdActivo) return;
+    let activo = true;
+    cargarPermisos(perfilIdActivo).then((data) => {
+      if (activo) setSeleccionados((data?.opcion_ids ?? []).map(String));
     });
+    return () => { activo = false; };
+  }, [perfilIdActivo, cargarPermisos]);
+
+  const perfilActivo = perfiles.find((perfil) => String(perfil.id) === String(perfilIdActivo)) ?? null;
+  const opcionesArbol = useMemo(() => opciones.map((opcion) => ({
+    id: opcion.id,
+    nombre: opcion.nombre,
+    descripcion: opcion.descripcion,
+    subsistema: opcion.subsistema,
+    orden: opcion.orden,
+  })), [opciones]);
+
+  async function guardar() {
+    if (!perfilIdActivo) return;
+    const data = await guardarPermisos(perfilIdActivo, seleccionados.map(Number));
+    if (data) notificar({ tipo: 'success', titulo: 'Permisos actualizados', mensaje: 'Los permisos del perfil quedaron registrados.' });
   }
 
   return (
     <div className={styles.pagina}>
       <PageHeader
-        titulo={modeloPagina.titulo}
+        titulo="Gestión de Permisos"
         descripcion="Selecciona un perfil y marca las opciones a las que podrá acceder."
-        breadcrumbs={[
-          {
-            label: 'Seguridad',
-            onClick: onNavegar ? () => onNavegar('/seguridad') : undefined,
-          },
-          { label: 'Permisos' },
-        ]}
-        badge={{ etiqueta: 'Datos locales', variante: 'warning' }}
+        breadcrumbs={[{ label: 'Seguridad', onClick: onNavegar ? () => onNavegar('/seguridad') : undefined }, { label: 'Permisos' }]}
+        badge={{ etiqueta: loading ? 'Guardando' : 'Datos reales', variante: 'info' }}
       />
-
       <div className={styles.diseno}>
         <aside className={styles.selector} aria-label="Selector de perfiles">
           <div className={styles.selectorHeader}>
             <h3 className={styles.tituloSeccion}>Perfiles</h3>
-            <Badge size="sm">{perfilesDisponibles.length}</Badge>
+            <Badge size="sm">{perfiles.length}</Badge>
           </div>
-
           <div className={styles.lista}>
-            {perfilesDisponibles.map((perfil, indice) => {
-              const activo = String(perfil.id) === String(perfilId);
-
-              return (
-                <button
-                  key={perfil.id}
-                  type="button"
-                  className={cx(
-                    styles.perfil,
-                    activo && styles.perfilActivo
-                  )}
-                  onClick={() => cambiarPerfil(indice, perfil.id)}
-                  aria-pressed={activo}
-                >
-                  <strong>{perfil.nombre_perfil}</strong>
-                  <small>
-                    {perfil.descripcion || 'Sin descripción'}
-                  </small>
-                </button>
-              );
-            })}
+            {perfiles.map((perfil) => (
+              <button
+                key={perfil.id}
+                type="button"
+                className={cx(styles.perfil, String(perfil.id) === String(perfilIdActivo) && styles.perfilActivo)}
+                onClick={() => setPerfilId(String(perfil.id))}
+                aria-pressed={String(perfil.id) === String(perfilIdActivo)}
+              >
+                <strong>{perfil.nombre_perfil}</strong>
+                <small>{perfil.descripcion || 'Sin descripción'}</small>
+              </button>
+            ))}
           </div>
         </aside>
-
         <section className={styles.editor}>
           <div className={styles.barra}>
             <div className={styles.perfilSeleccionado}>
               <span>Perfil seleccionado</span>
               <strong>{perfilActivo?.nombre_perfil ?? '—'}</strong>
             </div>
-
             <div className={styles.acciones}>
-              <Switch
-                checked={soloLectura}
-                label="Solo lectura"
-                onChange={(evento) =>
-                  setSoloLectura(evento.target.checked)
-                }
-              />
-              <Button
-                iconLeft="check"
-                onClick={guardarPermisos}
-                disabled={soloLectura}
-              >
-                Guardar permisos
-              </Button>
+              <Switch checked={soloLectura} label="Solo lectura" onChange={(evento) => setSoloLectura(evento.target.checked)} />
+              <Button iconLeft="check" onClick={guardar} disabled={soloLectura || loading}>Guardar permisos</Button>
             </div>
           </div>
-
+          {error && <p role="alert">{error}</p>}
           <PermisosTree
-            opciones={opcionesLocales}
+            opciones={opcionesArbol}
             seleccionados={seleccionados}
-            onSeleccionChange={cambiarSeleccion}
+            onSeleccionChange={(nuevos) => setSeleccionados((nuevos ?? []).map(String))}
             soloLectura={soloLectura}
             titulo="Opciones por subsistema"
           />

@@ -1,27 +1,12 @@
-import { useEffect, useMemo, useState } from 'react';
+﻿import { useEffect, useMemo, useState } from 'react';
 import { TablaUsuarios } from '../../components/auth-rbac/TablaUsuarios/index.js';
 import { UsuarioForm } from '../../components/auth-rbac/UsuarioForm/index.js';
-import {
-  Modal,
-  PageHeader,
-  Pagination,
-  SearchInput,
-  Select,
-  Toolbar,
-} from '../../components/common/index.js';
+import { Modal, PageHeader, Pagination, SearchInput, Select, Toolbar } from '../../components/common/index.js';
 import { useAuth } from '../../hooks/auth-rbac/useAuth.js';
-import { usePermisos } from '../../hooks/auth-rbac/usePermisos.js';
+import { useSeguridad } from '../../hooks/auth-rbac/useSeguridad.js';
 import { usePersonas } from '../../hooks/rrhh-contratos/usePersonas.js';
 import { useNotificacion } from '../../hooks/ui/useNotificacion.js';
 import { useTablaControles } from '../../hooks/ui/useTablaControles.js';
-import {
-  actualizarUsuarioModelo,
-  crearModeloUsuariosPage,
-  establecerUsuariosModelo,
-  filtrarUsuariosModelo,
-  generarUsuariosLocales,
-} from './usuariosPage.model.js';
-import { generarPerfilesLocales } from './perfilesPage.model.js';
 import styles from './UsuariosPage.module.css';
 
 const FILTROS_ESTADO = [
@@ -31,200 +16,99 @@ const FILTROS_ESTADO = [
 
 export function UsuariosPage({ onNavegar }) {
   const { notificar } = useNotificacion();
-  const { usuario, empresa } = useAuth();
-  const { perfiles } = usePermisos();
+  const { empresa } = useAuth();
   const { personas, cargarPersonas } = usePersonas(empresa?.id);
-  const [filtroTexto, setFiltroTexto] = useState('');
-  const [estadoFiltro, setEstadoFiltro] = useState('');
+  const {
+    usuarios,
+    perfiles,
+    loading,
+    error,
+    cargarUsuarios,
+    cargarPerfiles,
+    crearUsuario,
+    actualizarUsuario,
+    cambiarEstadoUsuario,
+  } = useSeguridad();
+  const [texto, setTexto] = useState('');
+  const [estado, setEstado] = useState('');
   const [usuarioEditado, setUsuarioEditado] = useState(null);
 
   useEffect(() => {
     cargarPersonas();
-  }, [cargarPersonas]);
+    cargarUsuarios();
+    cargarPerfiles();
+  }, [cargarPersonas, cargarUsuarios, cargarPerfiles]);
 
-  const perfilesDisponibles = useMemo(
-    () => generarPerfilesLocales(perfiles),
-    [perfiles]
-  );
-  const generados = useMemo(
-    () =>
-      generarUsuariosLocales({
-        usuario,
-        perfiles: perfilesDisponibles,
-        personas,
-      }),
-    [usuario, perfilesDisponibles, personas]
-  );
-  const [estadoModelo, setEstadoModelo] = useState(() => ({
-    fuente: { usuario, perfiles: perfilesDisponibles, personas },
-    modelo: crearModeloUsuariosPage(generados),
-  }));
+  const registros = useMemo(() => usuarios.filter((usuario) => {
+    const coincideEstado = !estado || (estado === 'ACTIVO' ? usuario.activo : !usuario.activo);
+    const termino = texto.trim().toLowerCase();
+    if (!coincideEstado) return false;
+    if (!termino) return true;
+    const persona = usuario.persona ?? {};
+    const perfilTexto = (usuario.perfiles ?? []).map((perfil) => perfil.nombre_perfil ?? perfil.nombre ?? '').join(' ');
+    return [usuario.username, persona.primer_nombre, persona.primer_apellido, persona.cedula, perfilTexto].join(' ').toLowerCase().includes(termino);
+  }), [usuarios, texto, estado]);
 
-  const mismaFuente =
-    estadoModelo.fuente.usuario === usuario &&
-    estadoModelo.fuente.perfiles === perfilesDisponibles &&
-    estadoModelo.fuente.personas === personas;
-  const modeloPagina = useMemo(
-    () =>
-      mismaFuente
-        ? estadoModelo.modelo
-        : establecerUsuariosModelo(estadoModelo.modelo, generados),
-    [estadoModelo, mismaFuente, generados]
-  );
+  const tabla = useTablaControles(registros, { campos: ['username', 'persona_id', 'activo'] });
 
-  const registros = useMemo(
-    () =>
-      filtrarUsuariosModelo(
-        modeloPagina,
-        filtroTexto,
-        estadoFiltro
-      ).usuariosFiltrados,
-    [modeloPagina, filtroTexto, estadoFiltro]
-  );
-
-  const tabla = useTablaControles(registros, { busqueda: '', campos: [] });
-
-  function abrirCrear() {
-    setUsuarioEditado({ id: null, datos: {} });
+  async function guardar(payload) {
+    const data = usuarioEditado?.id
+      ? await actualizarUsuario(usuarioEditado.id, payload)
+      : await crearUsuario(payload);
+    if (data) {
+      setUsuarioEditado(null);
+      await cargarUsuarios();
+      notificar({ tipo: 'success', titulo: usuarioEditado?.id ? 'Usuario actualizado' : 'Usuario creado', mensaje: 'Los cambios quedaron registrados.' });
+    }
   }
 
-  function abrirEditar(fila) {
-    setUsuarioEditado({ id: fila.id, datos: fila });
-  }
-
-  function cerrarFormulario() {
-    setUsuarioEditado(null);
-  }
-
-  function actualizarModelo(transformar) {
-    setEstadoModelo((actual) => ({
-      fuente: { usuario, perfiles: perfilesDisponibles, personas },
-      modelo: transformar(
-        actual.fuente.usuario === usuario &&
-          actual.fuente.perfiles === perfilesDisponibles &&
-          actual.fuente.personas === personas
-          ? actual.modelo
-          : establecerUsuariosModelo(actual.modelo, generados)
-      ),
-    }));
-  }
-
-  function guardarUsuario(payload) {
-    const esNuevo = !usuarioEditado?.id;
-
-    actualizarModelo((actual) =>
-      actualizarUsuarioModelo(
-        actual,
-        usuarioEditado?.id ?? null,
-        payload
-      )
-    );
-    cerrarFormulario();
-
-    notificar({
-      tipo: 'info',
-      titulo: esNuevo
-        ? 'Usuario creado localmente'
-        : 'Usuario actualizado localmente',
-      mensaje: 'El endpoint de usuarios aún está pendiente.',
-    });
-  }
-
-  function cambiarEstado(fila) {
-    actualizarModelo((actual) =>
-      actualizarUsuarioModelo(actual, fila.id, { activo: !fila.activo })
-    );
-
-    notificar({
-      tipo: 'info',
-      titulo: 'Estado actualizado localmente',
-      mensaje: 'El endpoint de usuarios aún está pendiente.',
-    });
+  async function cambiarEstado(usuario) {
+    const data = await cambiarEstadoUsuario(usuario.id, !usuario.activo);
+    if (data) {
+      await cargarUsuarios();
+      notificar({ tipo: 'success', titulo: usuario.activo ? 'Usuario desactivado' : 'Usuario activado', mensaje: 'El estado fue actualizado.' });
+    }
   }
 
   return (
     <div className={styles.pagina}>
       <PageHeader
-        titulo={modeloPagina.titulo}
-        descripcion="Administra usuarios, su persona asociada y los perfiles asignados."
-        breadcrumbs={[
-          {
-            label: 'Seguridad',
-            onClick: onNavegar ? () => onNavegar('/seguridad') : undefined,
-          },
-          { label: 'Usuarios' },
-        ]}
-        badge={{ etiqueta: 'Datos locales', variante: 'warning' }}
+        titulo="Gestión de Usuarios"
+        descripcion="Administra usuarios, personas asociadas y perfiles asignados."
+        breadcrumbs={[{ label: 'Seguridad', onClick: onNavegar ? () => onNavegar('/seguridad') : undefined }, { label: 'Usuarios' }]}
+        badge={{ etiqueta: loading ? 'Cargando' : 'Datos reales', variante: 'info' }}
       />
-
       <Toolbar
-        search={
-          <SearchInput
-            value={filtroTexto}
-            onValueChange={(valor) => {
-              setFiltroTexto(valor);
-              tabla.setPagina(1);
-            }}
-            placeholder="Buscar por usuario, persona o perfil"
-            ariaLabel="Buscar usuarios"
-          />
-        }
-        filters={
-          <Select
-            size="sm"
-            value={estadoFiltro}
-            onChange={(evento) => {
-              setEstadoFiltro(evento.target.value);
-              tabla.setPagina(1);
-            }}
-            options={FILTROS_ESTADO}
-            placeholder="Todos los estados"
-            aria-label="Filtrar usuarios por estado"
-          />
-        }
-        onCreate={abrirCrear}
+        search={<SearchInput value={texto} onValueChange={setTexto} placeholder="Buscar por usuario, persona o perfil" ariaLabel="Buscar usuarios" />}
+        filters={<Select size="sm" value={estado} onChange={(evento) => setEstado(evento.target.value)} options={FILTROS_ESTADO} placeholder="Todos los estados" aria-label="Filtrar usuarios por estado" />}
+        onCreate={() => setUsuarioEditado({ id: null, datos: {} })}
         createLabel="Nuevo usuario"
       />
-
       <div className={styles.contenido}>
         <TablaUsuarios
           datos={tabla.filasVisibles}
           personas={personas}
-          perfiles={perfilesDisponibles}
-          onEditar={abrirEditar}
+          perfiles={perfiles}
+          onEditar={(usuario) => setUsuarioEditado({ id: usuario.id, datos: usuario })}
           onCambiarEstado={cambiarEstado}
+          loading={loading}
+          error={error}
+          onRetry={cargarUsuarios}
           orden={{ key: tabla.orden.campo, dir: tabla.orden.direccion }}
           onSort={({ key }) => tabla.cambiarOrden(key)}
         />
-
-        <Pagination
-          page={tabla.pagina}
-          total={tabla.total}
-          pageSize={tabla.tamPagina}
-          onChange={tabla.setPagina}
-          onPageSizeChange={tabla.setTamPagina}
-        />
+        <Pagination page={tabla.pagina} total={tabla.total} pageSize={tabla.tamPagina} onChange={tabla.setPagina} onPageSizeChange={tabla.setTamPagina} />
       </div>
-
-      <Modal
-        abierto={Boolean(usuarioEditado)}
-        onClose={cerrarFormulario}
-        titulo={
-          usuarioEditado?.id ? 'Editar usuario' : 'Nuevo usuario'
-        }
-        descripcion="La contraseña inicial solo se solicita al crear el usuario."
-        size="lg"
-      >
+      <Modal abierto={Boolean(usuarioEditado)} onClose={() => setUsuarioEditado(null)} titulo={usuarioEditado?.id ? 'Editar usuario' : 'Nuevo usuario'} descripcion="La contraseña inicial solo se solicita al crear el usuario." size="lg">
         {usuarioEditado && (
           <UsuarioForm
             initialData={usuarioEditado.datos}
             personas={personas}
-            perfiles={perfilesDisponibles}
-            onSubmit={guardarUsuario}
-            onCancel={cerrarFormulario}
-            submitLabel={
-              usuarioEditado.id ? 'Guardar cambios' : 'Crear usuario'
-            }
+            perfiles={perfiles}
+            onSubmit={guardar}
+            onCancel={() => setUsuarioEditado(null)}
+            loading={loading}
+            submitLabel={usuarioEditado.id ? 'Guardar cambios' : 'Crear usuario'}
           />
         )}
       </Modal>

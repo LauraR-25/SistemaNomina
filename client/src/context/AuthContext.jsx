@@ -10,7 +10,11 @@ export function AuthProvider({ children }) {
   const [sesion, setSesion] = useState(() => {
     try {
       const guardada = localStorage.getItem(STORAGE_KEY);
-      return guardada ? JSON.parse(guardada) : null;
+      if (!guardada) return null;
+      const sesion = JSON.parse(guardada);
+      if (!sesion?.token) return null;
+      if (sesion?.expiresAt && Number(sesion.expiresAt) <= Date.now()) return null;
+      return sesion;
     } catch {
       return null;
     }

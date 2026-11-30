@@ -3,30 +3,12 @@ import { CicloPeriodoStepper } from '../../components/nomina-recibos/CicloPeriod
 import { PeriodoForm } from '../../components/nomina-recibos/PeriodoForm/index.js';
 import { TablaPeriodos } from '../../components/nomina-recibos/TablaPeriodos/index.js';
 import { etiquetaPeriodo } from '../../components/nomina-recibos/nominaRecibos.helpers.js';
-import {
-  Badge,
-  Button,
-  ConfirmDialog,
-  Modal,
-  PageHeader,
-  Pagination,
-  SearchInput,
-  Select,
-  StatusBadge,
-  Toolbar,
-} from '../../components/common/index.js';
+import { Button, ConfirmDialog, Modal, PageHeader, Pagination, SearchInput, Select, StatusBadge, Toolbar } from '../../components/common/index.js';
 import { useAuth } from '../../hooks/auth-rbac/useAuth.js';
 import { usePeriodos } from '../../hooks/nomina-recibos/usePeriodos.js';
 import { useNotificacion } from '../../hooks/ui/useNotificacion.js';
 import { useTablaControles } from '../../hooks/ui/useTablaControles.js';
 import { formatFecha } from '../../utils/formatters.js';
-import {
-  actualizarPeriodoModelo,
-  agregarPeriodoModelo,
-  anularPeriodoModelo,
-  crearModeloPeriodosPage,
-  establecerPeriodosModelo,
-} from './periodosPage.model.js';
 import styles from './PeriodosPage.module.css';
 
 const FILTROS_ESTADO = [
@@ -40,111 +22,54 @@ const FILTROS_ESTADO = [
 export function PeriodosPage({ onNavegar }) {
   const { notificar } = useNotificacion();
   const { empresa } = useAuth();
-  const { periodos, loading, error, cargarPeriodos } = usePeriodos(
-    empresa?.id
-  );
-  const [modeloEstado, setModelo] = useState(() => crearModeloPeriodosPage());
+  const { periodos, loading, error, cargarPeriodos, crearPeriodo, actualizarPeriodo, anularPeriodo, cambiarEstadoPeriodo } = usePeriodos(empresa?.id);
   const [filtroEstado, setFiltroEstado] = useState('');
   const [modal, setModal] = useState({ abierto: false, registro: null });
   const [detalle, setDetalle] = useState(null);
   const [confirmacion, setConfirmacion] = useState(null);
+  const [guardando, setGuardando] = useState(false);
 
-  useEffect(() => {
-    cargarPeriodos();
-  }, [cargarPeriodos]);
+  useEffect(() => { cargarPeriodos(); }, [cargarPeriodos]);
 
-  const modeloPagina = useMemo(
-    () =>
-      modeloEstado.periodos.length > 0
-        ? modeloEstado
-        : establecerPeriodosModelo(modeloEstado, periodos),
-    [modeloEstado, periodos]
-  );
+  const registros = useMemo(() => !filtroEstado ? periodos : periodos.filter((periodo) => periodo.estado === filtroEstado), [periodos, filtroEstado]);
+  const tabla = useTablaControles(registros, { campos: ['descripcion', 'frecuencia', 'estado', 'fecha_inicio', 'fecha_fin'] });
 
-  const fuentePeriodos = modeloPagina.periodos;
+  function abrirNuevo() { setModal({ abierto: true, registro: null }); }
+  function cerrarModal() { setModal({ abierto: false, registro: null }); }
 
-  const registros = useMemo(() => {
-    if (!filtroEstado) return fuentePeriodos;
-
-    return fuentePeriodos.filter(
-      (periodo) => periodo.estado === filtroEstado
-    );
-  }, [filtroEstado, fuentePeriodos]);
-
-  const tabla = useTablaControles(registros, {
-    campos: ['descripcion', 'frecuencia', 'estado', 'fecha_inicio', 'fecha_fin'],
-  });
-
-  async function recargar() {
-    setModelo((actual) => establecerPeriodosModelo(actual, []));
-    await cargarPeriodos();
-  }
-
-  function abrirNuevo() {
-    setModal({ abierto: true, registro: null });
-  }
-
-  function abrirEditar(registro) {
-    setModal({ abierto: true, registro });
-  }
-
-  function cerrarModal() {
-    setModal({ abierto: false, registro: null });
-  }
-
-  function guardar(datos) {
-    if (modal.registro) {
-      setModelo((actual) =>
-        actualizarPeriodoModelo(
-          actual.periodos.length > 0
-            ? actual
-            : establecerPeriodosModelo(actual, periodos),
-          {
-            ...datos,
-            id: modal.registro.id,
-          }
-        )
-      );
+  async function guardar(datos) {
+    setGuardando(true);
+    const data = modal.registro
+      ? await actualizarPeriodo(modal.registro.id, datos)
+      : await crearPeriodo(datos);
+    setGuardando(false);
+    if (data) {
       cerrarModal();
-      notificar({
-        tipo: 'info',
-        titulo: 'Período actualizado localmente',
-        mensaje: 'El endpoint para actualizar períodos aún está pendiente.',
-      });
-      return;
+      await cargarPeriodos();
+      notificar({ tipo: 'success', titulo: modal.registro ? 'Período actualizado' : 'Período creado', mensaje: 'Los datos quedaron registrados en el servidor.' });
     }
-
-    setModelo((actual) =>
-      agregarPeriodoModelo(
-        actual.periodos.length > 0
-          ? actual
-          : establecerPeriodosModelo(actual, periodos),
-        datos
-      )
-    );
-    cerrarModal();
-    notificar({
-      tipo: 'info',
-      titulo: 'Período registrado localmente',
-      mensaje: 'El endpoint para crear períodos aún está pendiente.',
-    });
   }
 
-  function confirmarAnulacion() {
-    setModelo((actual) =>
-      anularPeriodoModelo(
-        actual.periodos.length > 0
-          ? actual
-          : establecerPeriodosModelo(actual, periodos),
-        confirmacion.id
-      )
-    );
+  async function confirmarAnulacion() {
+    if (!confirmacion) return;
+    setGuardando(true);
+    const data = await anularPeriodo(confirmacion.id);
+    setGuardando(false);
     setConfirmacion(null);
-    notificar({
-      tipo: 'info',
-      titulo: 'Período anulado localmente',
-      mensaje: 'El endpoint para anular períodos aún está pendiente.',
-    });
+    if (data) {
+      await cargarPeriodos();
+      notificar({ tipo: 'success', titulo: 'Período anulado', mensaje: 'El período quedó marcado como ANULADO.' });
+    }
+  }
+
+  async function cambiarEstado(periodo, estado) {
+    setGuardando(true);
+    const data = await cambiarEstadoPeriodo(periodo.id, estado);
+    setGuardando(false);
+    if (data) {
+      await cargarPeriodos();
+      notificar({ tipo: 'success', titulo: 'Estado actualizado', mensaje: `El período pasó a ${estado}.` });
+    }
   }
 
   function irAPrenomina(periodo) {
@@ -160,42 +85,16 @@ export function PeriodosPage({ onNavegar }) {
   return (
     <div className={styles.pagina}>
       <PageHeader
-        titulo={modeloPagina.titulo}
-        descripcion="Planifica, controla y da seguimiento a los períodos de pago de nómina."
-        breadcrumbs={[
-          {
-            label: 'Nómina',
-            onClick: onNavegar ? () => onNavegar('/nomina') : undefined,
-          },
-          { label: 'Períodos' },
-        ]}
-        badge={{ etiqueta: 'Escrituras locales', variante: 'warning' }}
-        actions={
-          <Button iconLeft="plus" onClick={abrirNuevo}>
-            Nuevo período
-          </Button>
-        }
+        titulo="Períodos de Nómina"
+        descripcion="Planifica, controla y da seguimiento a los períodos de pago."
+        breadcrumbs={[{ label: 'Nómina', onClick: onNavegar ? () => onNavegar('/nomina') : undefined }, { label: 'Períodos' }]}
+        badge={{ etiqueta: loading ? 'Cargando' : 'Datos reales', variante: 'info' }}
+        actions={<Button iconLeft="plus" onClick={abrirNuevo}>Nuevo período</Button>}
       />
 
       <Toolbar
-        search={
-          <SearchInput
-            value={tabla.busqueda}
-            onValueChange={tabla.setBusqueda}
-            placeholder="Buscar por descripción, frecuencia o estado"
-            ariaLabel="Buscar períodos"
-          />
-        }
-        filters={
-          <Select
-            size="sm"
-            value={filtroEstado}
-            onChange={(evento) => setFiltroEstado(evento.target.value)}
-            options={FILTROS_ESTADO}
-            placeholder="Todos los estados"
-            aria-label="Filtrar períodos por estado"
-          />
-        }
+        search={<SearchInput value={tabla.busqueda} onValueChange={tabla.setBusqueda} placeholder="Buscar por descripción, frecuencia o estado" ariaLabel="Buscar períodos" />}
+        filters={<Select size="sm" value={filtroEstado} onChange={(evento) => setFiltroEstado(evento.target.value)} options={FILTROS_ESTADO} placeholder="Todos los estados" aria-label="Filtrar períodos por estado" />}
       />
 
       <div className={styles.contenido}>
@@ -203,87 +102,43 @@ export function PeriodosPage({ onNavegar }) {
           filas={tabla.filasVisibles}
           loading={loading}
           error={error}
-          onRetry={recargar}
+          onRetry={cargarPeriodos}
           onVerDetalle={setDetalle}
-          onEditar={abrirEditar}
+          onEditar={(periodo) => setModal({ abierto: true, registro: periodo })}
           onAnular={setConfirmacion}
+          onCambiarEstado={cambiarEstado}
           onVerPrenomina={irAPrenomina}
           onVerRecibos={irARecibos}
           orden={{ key: tabla.orden.campo, dir: tabla.orden.direccion }}
           onSort={({ key }) => tabla.cambiarOrden(key)}
         />
-
-        <Pagination
-          page={tabla.pagina}
-          total={tabla.total}
-          pageSize={tabla.tamPagina}
-          onChange={tabla.setPagina}
-          onPageSizeChange={tabla.setTamPagina}
-        />
+        <Pagination page={tabla.pagina} total={tabla.total} pageSize={tabla.tamPagina} onChange={tabla.setPagina} onPageSizeChange={tabla.setTamPagina} />
       </div>
 
-      <Modal
-        abierto={modal.abierto}
-        onClose={cerrarModal}
-        titulo={modal.registro ? 'Editar período' : 'Nuevo período'}
-        descripcion="El registro se guardará localmente hasta que el endpoint esté disponible."
-        size="md"
-      >
-        <div className={styles.formulario}>
-          <Badge variant="warning" size="sm">
-            Endpoint pendiente
-          </Badge>
+      <Modal abierto={modal.abierto} onClose={cerrarModal} titulo={modal.registro ? 'Editar período' : 'Nuevo período'} descripcion="Los datos se guardan en el servidor." size="md">
+        {modal.abierto && (
           <PeriodoForm
             key={modal.registro?.id ?? 'nuevo'}
             initialData={modal.registro ?? undefined}
             onSubmit={guardar}
             onCancel={cerrarModal}
+            loading={guardando}
             submitLabel={modal.registro ? 'Guardar cambios' : 'Registrar período'}
           />
-        </div>
+        )}
       </Modal>
 
-      <Modal
-        abierto={Boolean(detalle)}
-        onClose={() => setDetalle(null)}
-        titulo="Detalle del período"
-        descripcion={etiquetaPeriodo(detalle)}
-        size="lg"
-      >
+      <Modal abierto={Boolean(detalle)} onClose={() => setDetalle(null)} titulo="Detalle del período" descripcion={etiquetaPeriodo(detalle)} size="lg">
         {detalle && (
           <div className={styles.detalle}>
             <CicloPeriodoStepper estado={detalle.estado ?? 'BORRADOR'} />
-
             <dl className={styles.resumen}>
-              <div>
-                <dt>Período</dt>
-                <dd>{etiquetaPeriodo(detalle)}</dd>
-              </div>
-              <div>
-                <dt>Frecuencia</dt>
-                <dd>{detalle.frecuencia ?? '—'}</dd>
-              </div>
-              <div>
-                <dt>Inicio</dt>
-                <dd>{formatFecha(detalle.fecha_inicio)}</dd>
-              </div>
-              <div>
-                <dt>Fin</dt>
-                <dd>{formatFecha(detalle.fecha_fin)}</dd>
-              </div>
-              <div>
-                <dt>Fecha de pago</dt>
-                <dd>{formatFecha(detalle.fecha_pago)}</dd>
-              </div>
-              <div>
-                <dt>Estado</dt>
-                <dd>
-                  <StatusBadge
-                    estado={detalle.estado ?? 'BORRADOR'}
-                    size="sm"
-                  />
-                </dd>
-              </div>
+              <div><dt>Período</dt><dd>{etiquetaPeriodo(detalle)}</dd></div>
+              <div><dt>Frecuencia</dt><dd>{detalle.frecuencia ?? '—'}</dd></div>
+              <div><dt>Inicio</dt><dd>{formatFecha(detalle.fecha_inicio)}</dd></div>
+              <div><dt>Fin</dt><dd>{formatFecha(detalle.fecha_fin)}</dd></div>
+              <div><dt>Fecha de pago</dt><dd>{formatFecha(detalle.fecha_pago)}</dd></div>
+              <div><dt>Estado</dt><dd><StatusBadge estado={detalle.estado ?? 'BORRADOR'} size="sm" /></dd></div>
             </dl>
           </div>
         )}
@@ -292,9 +147,10 @@ export function PeriodosPage({ onNavegar }) {
       <ConfirmDialog
         abierto={Boolean(confirmacion)}
         titulo="¿Anular período?"
-        mensaje="El período se marcará como anulado en el listado local."
+        mensaje="El período quedará marcado como ANULADO y no podrá volver a estados activos."
         textoConfirmar="Anular"
         variante="peligro"
+        loading={guardando}
         onConfirmar={confirmarAnulacion}
         onCancelar={() => setConfirmacion(null)}
       />

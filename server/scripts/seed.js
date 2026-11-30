@@ -5,6 +5,12 @@ import { pool, closePool } from '../src/config/db.js';
 dotenv.config();
 
 async function seed() {
+  const passwordPlain = process.env.SEED_ADMIN_PASSWORD;
+  if (!passwordPlain) {
+    console.error('Falta SEED_ADMIN_PASSWORD en server/.env. Configúrala antes de crear el usuario administrador.');
+    process.exitCode = 1;
+    return;
+  }
   const client = await pool.connect();
 
   try {
@@ -108,7 +114,6 @@ async function seed() {
 
     // 6. Usuario administrador inicial
     const usernameAdmin = 'admin';
-    const passwordPlain = process.env.SEED_ADMIN_PASSWORD || 'Admin1234*';
     const passwordHash = await bcrypt.hash(passwordPlain, 10);
 
     let usuarioRes = await client.query(

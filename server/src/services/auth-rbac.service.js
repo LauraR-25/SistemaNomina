@@ -1,5 +1,6 @@
 import bcrypt from 'bcryptjs';
 import { pool } from '../config/db.js';
+import { crearTokenSesion, duracionTokenSesion } from './token-sesion.service.js';
 
 export async function autenticarUsuario({ username, password, empresaId }) {
   const client = await pool.connect();
@@ -128,6 +129,11 @@ export async function autenticarUsuario({ username, password, empresaId }) {
       opciones = opcionesRes.rows;
     }
 
+    const token = crearTokenSesion({
+      usuarioId: user.usuario_id,
+      empresaId: user.empresa_id,
+    });
+
     const sesion = {
       usuario: {
         id: user.usuario_id,
@@ -147,6 +153,9 @@ export async function autenticarUsuario({ username, password, empresaId }) {
       },
       perfiles: perfilesRes.rows,
       opciones,
+      token,
+      expiresIn: duracionTokenSesion(),
+      expiresAt: Date.now() + duracionTokenSesion() * 1000,
     };
 
     return {

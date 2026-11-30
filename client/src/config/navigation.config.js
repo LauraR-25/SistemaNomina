@@ -68,7 +68,6 @@ export const MODULOS_NAVEGACION = [
       { id: 'cuotas', etiqueta: 'Cuotas', icono: 'calendar' },
     ],
   },
-  // TODO: el nombre real de la opción debe confirmarse con la tabla opcion; aún no existe en RUTAS_APP y no debes modificar RUTAS_APP.
   {
     id: 'seguridad',
     opcionRequerida: 'SEGURIDAD',

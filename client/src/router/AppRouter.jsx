@@ -48,6 +48,13 @@ export const RUTAS_APP = [
     opcionRequerida: 'NOMINA',
   },
   {
+    path: '/seguridad',
+    vista: 'SeguridadPage',
+    protegida: true,
+    requiereSeguridadNomina: true,
+    opcionRequerida: 'SEGURIDAD',
+  },
+  {
     path: '/prestamos',
     vista: 'PrestamosPage',
     protegida: true,

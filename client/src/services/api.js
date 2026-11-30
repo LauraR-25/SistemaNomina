@@ -15,8 +15,8 @@ export async function peticionApi(endpoint, opciones = {}) {
     ...(opciones.headers || {}),
   };
 
-  if (sesionActiva?.usuario?.id) {
-    headers['x-usuario-id'] = String(sesionActiva.usuario.id);
+  if (sesionActiva?.token) {
+    headers.Authorization = `Bearer ${sesionActiva.token}`;
   }
 
   if (sesionActiva?.empresa?.id) {
