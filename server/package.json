@@ -4,11 +4,12 @@
   "description": "",
   "main": "src/server.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
+    "test": "node --test \"src/**/*.test.js\"",
     "db:migrate": "node scripts/migrate.js",
     "db:seed": "node scripts/seed.js",
     "db:seed:permisos": "node scripts/seed-permisos.js",
     "db:seed:nomina": "node scripts/seed-nomina-base.js",
+    "auth:limpiar-tokens": "node scripts/limpiar-refresh-tokens.js",
     "start": "node src/server.js",
     "dev": "node --watch src/server.js"
   },

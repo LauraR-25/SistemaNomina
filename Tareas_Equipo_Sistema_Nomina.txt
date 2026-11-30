@@ -1,257 +1,398 @@
 =====================================================================
-SISTEMA DE NOMINA MULTIEMPRESA - REPARTO DE TAREAS (3 PERSONAS)
+SISTEMA DE NOMINA MULTIEMPRESA - FASE 2: ROLES, PERMISOS Y SESION
+(REPARTO DE TAREAS PARA 3 PERSONAS)
 =====================================================================
-
+ 
 Como usar este documento:
-- Hay 3 frentes (A, B y C). Cada persona toma uno.
-- "Depende de" significa que esa tarea espera a que otra termine.
-- Las tareas sin dependencia se pueden empezar YA, en paralelo.
-- Cuando alguien termine su frente, toma una tarea de la lista de
-  RELEVO o ayuda a quien vaya mas atrasado.
-
+- Es la continuacion del reparto anterior. Se asume que esas tareas
+  ya estan integradas en main (ver la seccion 0 para comprobarlo).
+- Hay 3 frentes (A, B y C) mas tareas transversales (T).
+- "Depende de" significa que esa tarea espera a otra. Lo demas se
+  puede empezar YA, en paralelo.
+- Las reglas de trabajo (Git, ramas, Neon, archivos compartidos,
+  convenciones, criterio de tarea terminada) son las mismas del
+  documento anterior (seccion 0 de ese archivo).
+ 
 Asignacion (escriban los nombres):
-  Frente A (datos de entrada de la nomina) : ______________________
-  Frente B (motor de nomina)               : ______________________
-  Frente C (seguridad, recibos y calidad)  : ______________________
-
-
+  Frente A (sesion y autenticacion)       : ______________________
+  Frente B (permisos en el servidor)      : ______________________
+  Frente C (interfaz segun el rol)        : ______________________
+ 
+ 
 =====================================================================
-0. ANTES DE EMPEZAR (LOS TRES)
+0. PUNTO DE PARTIDA: QUE HAY HOY Y QUE FALTA
 =====================================================================
-
-GIT
-- Una rama por tarea y un pull request. Nadie sube directo a main.
-- Antes de empezar cada tarea: git pull.
-- Nombres de rama sugeridos: a1-novedades-horas, b2-calculo-nomina, etc.
-
-BASE DE DATOS (NEON)
-- Cada uno crea su propia branch de la base de datos en Neon y pone su
-  cadena de conexion en su server/.env.
-- El archivo .env NO se sube nunca a git. Si alguna vez se compartio con
-  credenciales reales, cambien la contrasena de la base de datos.
-
-ARCHIVOS COMPARTIDOS (AVISAR AL GRUPO ANTES DE TOCARLOS)
-Estos archivos son los que mas provocan conflictos:
-- server/src/routes/index.js
-- client/src/AppShell.jsx
-- client/src/config/navigation.config.js
-- client/src/config/status.config.js
-- package.json y pnpm-lock.yaml (cliente y servidor)
-- Las migraciones de server/db/migrations/
-
-MIGRACIONES
-- Casi no deberian hacer falta mas. Si alguien necesita una, avise antes
-  y reserve el numero (009 para uno, 010 para otro).
-- Nunca se editan las migraciones 001 a 008 (ya estan aplicadas).
-  Los cambios se hacen con una migracion nueva y solo ADITIVA.
-
-CONVENCIONES DEL PROYECTO
-- Gestor de paquetes: pnpm (nunca npm ni yarn).
-- No instalar dependencias sin avisar al grupo.
-- Backend: rutas -> controlador -> servicio -> validador.
-- Respuestas del servidor: { ok, data, message }.
-- Errores de PostgreSQL: 23505 -> 409, 23503 -> 400.
-- Todo endpoint filtra por la empresa de la sesion (header
-  x-empresa-id); si falta responde 400.
-- Frontend: los hooks usan services/api.js (nunca fetch directo).
-- DataTable: las columnas con render reciben (valor, fila, indice).
-- Colores solo con variables del tema (nunca hexadecimales en
-  componentes).
-- Archivos en UTF-8 sin BOM. No escribir archivos con redirecciones de
-  PowerShell (>), corrompen los acentos.
-
-PARA DAR UNA TAREA POR TERMINADA
-1. pnpm lint (cliente): maximo 3 avisos (los 3 contextos).
-2. pnpm build (cliente) sin errores.
-3. node --check de cada archivo del servidor que se toque.
-4. Probar en el navegador, con la consola abierta (F12) sin errores
-   en rojo.
-5. Pull request con una lista de lo que se hizo y como probarlo.
-
-
+ 
+COMPROBAR ANTES DE EMPEZAR (los tres, 15 minutos)
+- main compila: pnpm lint (maximo 3 avisos) y pnpm build en el cliente.
+- El servidor arranca y GET /health responde "connected".
+- Se puede entrar como admin y recorrer las pantallas sin errores
+  en la consola (F12).
+ 
+LO QUE YA EXISTE
+- El modelo de seguridad en la base de datos: usuario, perfil,
+  usuario_perfil, refresh_token, subsistema, opcion, clase, metodo,
+  permiso_opcion y permiso_metodo.
+- El login valida clave, cuenta intentos fallidos y bloquea 15 minutos.
+- El menu lateral se arma con las "opciones" que el perfil tiene
+  (tabla permiso_opcion).
+ 
+LO QUE FALTA (hallazgos de la revision del codigo)
+1. Solo existe UN perfil: ADMIN (lo crea seed.js). Los demas roles
+   que menciona el modelo (RRHH, Contador, Usuario, Publico) no
+   existen todavia, ni como datos ni como pantallas.
+2. El servidor NO exige permisos. Ninguna ruta usa autenticacion ni
+   autorizacion. El menu oculta pantallas, pero cualquier persona con
+   acceso a la API (o con curl) puede llamar a cualquier endpoint.
+   Hoy la seguridad es solo visual.
+3. La identidad viaja en los headers x-usuario-id y x-empresa-id, que
+   cualquiera puede falsificar. El login no emite ningun token.
+4. permiso_metodo, clase y metodo existen en la base pero no se usan.
+5. La tabla refresh_token existe pero no se usa.
+6. No hay pantalla de cambio de clave, aunque el modelo marca
+   debe_cambiar_clave = true por defecto.
+7. No hay nada para el trabajador como usuario final (ver sus recibos,
+   sus prestamos, sus datos): todas las pantallas son de gestion.
+ 
+ 
 =====================================================================
-FRENTE A - DATOS DE ENTRADA DE LA NOMINA
+1. DECISIONES PREVIAS (DEFINIR ENTRE LOS TRES Y CON EL PROFESOR)
 =====================================================================
-
-A1. NOVEDADES Y REGISTRO DE HORAS (Fase D.2)
-    - CRUD de novedades y de registro de horas con filtros.
-    - Flujo de estados: PENDIENTE -> APROBADA/RECHAZADA (reabrir:
-      RECHAZADA -> PENDIENTE). APLICADA y PROCESADO solo los pone el
-      proceso de nomina, nunca la API de usuario.
-    - El servidor calcula monto_total = cantidad x monto_unitario.
-    - registrado_por y aprobado_por salen del usuario de la sesion.
-    - No se crean ni editan novedades de periodos que no esten en
-      BORRADOR.
-    - Maximo 24 horas por contrato y por dia.
-    - Factor de recargo por defecto: 1.0 ordinarias, 1.5 extras.
+ 
+D1. CUAL ES EL MODELO DE DATOS OFICIAL
+    El archivo NominafinalSQLFinal.txt (modelo v8, 27 tablas) NO es el
+    mismo modelo que esta en la base de datos real (migraciones 001
+    a 008). Diferencias principales:
+ 
+      Modelo v8                         Base real (migraciones)
+      --------------------------------  -----------------------------
+      Sin tablas empresa ni pais        Multiempresa: empresa_id en
+      (una sola empresa)                casi todas las tablas
+      usuario: persona_id UNICO,        usuario: unico por
+      username UNICO, sin empresa_id    (empresa_id, username)
+      perfil sin empresa_id             perfil con empresa_id
+      Sin registro_horas                Con registro_horas
+      Sin ejecucion_prenomina,          Con las 3 tablas de prenomina
+      resultado_prenomina,
+      detalle_prenomina
+      estado_periodo: BORRADOR,         BORRADOR, PRENOMINA, PROCESADO,
+      PROCESADO, PAGADO                 PAGADO, ANULADO
+      Ids de concepto: entero           Ids de concepto: UUID
+      concepto sin es_fijo, sin         concepto con es_fijo,
+      es_imponible, sin naturaleza      es_imponible y naturaleza
+      tipo_valor: MONTO_FIJO |          MONTO_FIJO | PORCENTAJE_SALDO
+      PORCENTAJE_SALARIO
+ 
+    RECOMENDACION: mantener la base real (multiempresa), porque el
+    proyecto se llama "Multiempresa" y todo lo construido hasta ahora
+    esta sobre ella. Pasar a v8 implicaria rehacer buena parte del
+    sistema. Aun asi, hay que PREGUNTARLE AL PROFESOR si v8 es
+    obligatorio. Si lo es, esto cambia el reparto: se detiene el
+    trabajo de roles hasta decidir.
+ 
+    Las tareas de este documento tocan solo las tablas de seguridad,
+    que son casi iguales en ambos modelos, asi que se pueden empezar
+    mientras se decide.
+ 
+D2. QUE SIGNIFICA monto EN contrato_salario
+    v8 dice: "monto por hora si POR_HORA; por periodo completo si
+    SALARIO_FIJO". Es decir, para sueldo fijo el monto ya es lo que se
+    paga en el periodo (no hay que dividir). Esto concuerda con lo que
+    dijo el profesor ("es un calculo sencillo") y es mas simple que lo
+    que usamos como valor por defecto (sueldo mensual dividido segun la
+    frecuencia). RECOMENDACION: adoptar la definicion de v8 y cambiar
+    la etiqueta del formulario a "Monto por periodo". Revisar el calculo
+    de la nomina y los contratos ya registrados.
+ 
+D3. REGLAS DE INTEGRIDAD DE v8 QUE FALTAN EN LA BASE REAL
+    v8 declara reglas que la base real no tiene. Se pueden agregar con
+    UNA migracion nueva y ADITIVA (009), despues de comprobar que los
+    datos actuales no las violan:
+    - Una sola cuenta principal activa por persona (indice unico
+      parcial).
+    - Cuenta bancaria unica por (banco, numero de cuenta).
+    - Sin dos contratos VIGENTES solapados por persona (EXCLUDE).
+    - contrato_salario unico por (contrato, vigente_desde).
+    - parametro_aporte_ley unico por (tipo de aporte, vigente_desde).
+    - periodo_nomina unico por (empresa, frecuencia, inicio, fin).
+    - recibo_pago: si estado = PAGADO, fecha_pago y metodo_pago son
+      obligatorios (CHECK).
+    - detalle_recibo: como maximo UNA columna de origen con valor
+      (cuota, novedad, concepto_persona, parametro) (CHECK).
+    - Valor PORCENTAJE_SALARIO en el enum tipo_valor. OJO: agregar un
+      valor a un enum no se puede usar dentro de la misma transaccion
+      del runner de migraciones; separarlo en su propio archivo.
+ 
+ 
+=====================================================================
+2. ROLES PROPUESTOS (A CONFIRMAR CON EL PROFESOR)
+=====================================================================
+ 
+El modelo menciona estos perfiles: Superusuario, Usuario, Publico,
+RRHH, Contador. Propuesta de significado:
+ 
+  SUPERUSUARIO  Administra el sistema: seguridad, usuarios, perfiles y
+                permisos, y todo lo demas. Es el ADMIN actual.
+  RRHH          Gestiona el personal: personas, cargos, contratos y
+                salarios, asignacion de conceptos, afiliaciones y
+                registro de novedades y horas. Puede solicitar
+                prestamos. No procesa ni paga la nomina.
+  CONTADOR      Gestiona la nomina: periodos, prenomina, procesar,
+                pagar y recibos. Administra conceptos y parametros de
+                ley y aprueba novedades, horas y prestamos. Solo lee el
+                personal.
+  USUARIO       El trabajador (autoservicio): ve SOLO lo suyo: sus
+                recibos, sus datos, su contrato, sus prestamos y cuotas
+                y sus cuentas bancarias.
+  PUBLICO       Sin sesion. Solo puede ver el login (y lo que se
+                decida que sea publico). No tiene opciones de menu.
+ 
+Segregacion de funciones propuesta: RRHH registra novedades y horas,
+el CONTADOR las aprueba. El SUPERUSUARIO puede hacer ambas cosas.
+ 
+MATRIZ DE PERMISOS PROPUESTA
+  T = todo (ver, crear, editar, eliminar)   L = solo lectura
+  P = solo lo propio                        - = sin acceso
+ 
+  Modulo / pantalla                 SUPER RRHH CONTAD USUAR PUBLI
+  --------------------------------- ----- ---- ----- ----- -----
+  Seguridad (usuarios/perfiles/perm)  T     -    -     -     -
+  Empresas (editar)                   T     L    L     -     -
+  Bancos                              T     L    L     -     -
+  Cuentas bancarias                   T     T    L     P     -
+  Personas                            T     T    L     P     -
+  Cargos                              T     T    L     -     -
+  Contratos y salarios                T     T    L     P     -
+  Conceptos (catalogo)                T     L    T     -     -
+  Asignar conceptos a contratos       T     T    L     -     -
+  Novedades y horas: registrar        T     T    L     -     -
+  Novedades y horas: aprobar          T     -    T     -     -
+  Aportes de ley (parametros)         T     L    T     -     -
+  Afiliaciones de ley                 T     T    L     P     -
+  Periodos de nomina                  T     L    T     -     -
+  Prenomina (calcular/aprobar)        T     L    T     -     -
+  Procesar y pagar la nomina          T     -    T     -     -
+  Recibos de pago                     T     L    T     P     -
+  Prestamos: solicitar/registrar      T     T    L     -     -
+  Prestamos: aprobar                  T     -    T     -     -
+  Mis datos / Mis recibos             -     -    -     P     -
+  Cambiar mi clave                    T     T    T     T     -
+  Login                               T     T    T     T     T
+ 
+NOTA: todo esto son valores por defecto EDITABLES desde la pantalla de
+permisos. No se deben escribir "a fuego" en el codigo.
+ 
+ 
+=====================================================================
+FRENTE A - SESION Y AUTENTICACION
+=====================================================================
+ 
+A1. SESION CON TOKEN (JWT) Y REFRESH TOKEN
+    - El login emite un token de acceso de vida corta (ej. 15 min) y un
+      refresh token (cookie httpOnly, SameSite, Secure en produccion).
+    - Del refresh token se guarda solo su hash SHA-256 en la tabla
+      refresh_token (nunca el token en texto plano).
+    - Rotacion: cada vez que se usa, se revoca y se emite uno nuevo
+      (campo reemplazado_por, misma familia_id). Si se reutiliza un
+      token ya revocado, se revoca TODA la familia (deteccion de robo).
+    - Endpoints: POST /auth/login, /auth/refresh, /auth/logout.
+    - Middleware verificarAutenticacion en TODAS las rutas /api excepto
+      /health, /auth/login y /auth/refresh. El usuario y la empresa
+      salen del token, NUNCA de los headers x-usuario-id/x-empresa-id.
+    - Cliente: services/api.js envia el token, y si recibe 401 intenta
+      un refresh UNA vez y reintenta; si falla, cierra la sesion.
+    - El secreto del JWT va en .env (no en el codigo ni en git). Revisar
+      CORS con credenciales.
+    Depende de: nada (empezar YA; es la base de lo demas).
+ 
+A2. CAMBIO OBLIGATORIO DE CLAVE Y MI PERFIL
+    - Endpoint para cambiar la clave: exige la clave actual, valida una
+      politica minima (largo, mayuscula, numero) y la guarda con bcrypt.
+    - Si debe_cambiar_clave = true, la API solo permite cambiar la clave
+      y cerrar sesion hasta que se cambie (403 con codigo claro).
+    - Pantalla de cambio de clave (obligatoria en el primer inicio) y
+      pantalla "Mi perfil" (datos de la persona vinculada).
+    Depende de: A1 (puede empezar con el header actual y migrar).
+ 
+A3. REGLAS DE SEGURIDAD EN LA ADMINISTRACION DE USUARIOS
+    - Crear usuario a partir de una persona existente (una persona
+      tiene como maximo un usuario) con clave temporal y
+      debe_cambiar_clave = true.
+    - Restablecer clave (genera clave temporal), bloquear, desbloquear
+      y desactivar usuarios.
+    - Proteger: nadie puede quitarse a si mismo el perfil de
+      Superusuario, ni desactivarse, ni se puede dejar al sistema sin
+      Superusuario.
+    - Guardar ultimo_acceso e intentos fallidos con pruebas.
+    Depende de: A1.
+ 
+A4. LIMPIEZA Y CIERRE DE SESIONES
+    - Logout revoca la familia de tokens del usuario.
+    - Script o tarea que elimina refresh_token vencidos.
+    - Desactivar un usuario o cambiar su clave revoca sus sesiones.
+    Depende de: A1.
+ 
+ 
+=====================================================================
+FRENTE B - PERMISOS EN EL SERVIDOR
+=====================================================================
+ 
+B1. CATALOGO DE SEGURIDAD Y DATOS DE ROLES
+    - Definir subsistemas, opciones (menu), clases y metodos que
+      corresponden a los modulos reales del backend. Los nombres de
+      clase y metodo deben ser IDENTICOS a los del codigo (regla del
+      modelo). Ejemplo: subsistema Nomina, clase Periodo, metodos
+      listar, crear, editar, anular.
+    - Seed idempotente (server/scripts/seed-seguridad.js):
+        * perfiles RRHH, CONTADOR y USUARIO (SUPERUSUARIO = ADMIN
+          actual) para cada empresa
+        * permiso_opcion y permiso_metodo segun la matriz de la
+          seccion 2
+        * usuarios de prueba, uno por rol, vinculados a personas de
+          demostracion, con clave temporal tomada de variables de
+          entorno (nunca escrita en el codigo) y debe_cambiar_clave
+          en true.
+    - El login debe devolver, ademas de las opciones, la lista de
+      metodos permitidos del usuario (para que la interfaz oculte
+      botones; ver C2).
     Depende de: nada.
-
-A2. APORTES DE LEY Y AFILIACIONES (Fase D.3)
-    - Tipos de aporte y sus parametros (porcentajes, topes, vigencia),
-      editables desde la pantalla.
-    - Afiliaciones por contrato (IVSS, FAOV, etc.).
-    - Valores ya cargados por defecto (por confirmar):
-        IVSS          4 % empleado / 9 % patrono
-        Paro forzoso  0,5 % empleado / 2 % patrono
-        FAOV          1 % empleado / 2 % patrono
-        INCES         0 % empleado / 2 % patrono
-    Depende de: nada.
-
-A3. PRESTAMOS Y CUOTAS
-    - Crear prestamo con cuota fija y sin interes (monto / numero de
-      cuotas).
-    - Generar la tabla de cuotas al crear el prestamo.
-    - Estados de prestamo y de cuota segun los enums.
-    Depende de: nada.
-
-A4. DATOS DE DEMOSTRACION
-    - Script idempotente con unos 5 empleados con contrato, novedades,
-      horas y un prestamo, para poder mostrar el sistema al profesor.
-    Depende de: A1, A2 y A3.
-
-
-=====================================================================
-FRENTE B - MOTOR DE NOMINA
-=====================================================================
-
-B1. PERIODOS DE NOMINA
-    - Crear, editar, anular y cambiar de estado un periodo, con su
-      pantalla.
-    - Estados: BORRADOR, PRENOMINA, PROCESADO, PAGADO, ANULADO.
-    - Validar que no se solapen periodos de la misma frecuencia.
-    Depende de: nada.
-
-B2. FUNCIONES DE CALCULO CON PRUEBAS
-    - Funciones puras, sin base de datos ni pantalla, con pruebas
-      automaticas (usar el ejecutor de pruebas integrado de Node, sin
-      instalar nada):
-        * salario del periodo segun frecuencia
-        * horas ordinarias y extras
-        * aportes de ley (con tope si existe)
-        * neto a pagar
-    - Reglas por defecto (ver seccion "Reglas de nomina").
-    Depende de: nada.
-
-B3. PRENOMINA
-    - Calcular, recalcular, aprobar y descartar una prenomina por
-      periodo, con su pantalla.
-    - Se integra por partes: primero salario y conceptos asignados;
-      luego novedades y horas (A1), aportes (A2) y prestamos (A3).
-    - Importante: el neto = asignaciones - deducciones. Los aportes
-      patronales se registran aparte y NO se le restan al empleado
-      (distinguir por tipo_concepto, no por naturaleza).
-    - Buscar los conceptos de ley por CODIGO dentro de la empresa
-      (DED_IVSS, PAT_IVSS, etc.).
+ 
+B2. AUTORIZACION POR METODO EN CADA RUTA
+    - Middleware requerirMetodo(subsistema, clase, metodo) que consulta
+      un mapa en memoria cargado al arrancar (llave:
+      Subsistema_Clase_metodo_perfilId) y se recarga cuando se cambian
+      permisos desde la pantalla de seguridad.
+    - Aplicarlo a TODAS las rutas existentes, modulo por modulo:
+      catalogos, rrhh, conceptos, nomina, prestamos y seguridad.
+      Respuesta 403 con mensaje claro cuando no hay permiso.
+    - Un usuario con varios perfiles tiene la union de sus permisos.
+    Depende de: B1 (y A1 para que el usuario sea confiable).
+ 
+B3. ACCESO "SOLO LO PROPIO" PARA EL ROL USUARIO
+    - Para el trabajador, los endpoints de recibos, contratos,
+      prestamos, cuentas bancarias y afiliaciones filtran por la
+      persona vinculada a su usuario (usuario.persona_id). Si pide el
+      recurso de otra persona: 403 o 404.
+    - Nuevos endpoints /api/mis/... (mis-recibos, mi-contrato,
+      mis-prestamos, mi-perfil) que usan solo la persona del token.
+    Depende de: B2.
+ 
+B4. SEGREGACION DE FUNCIONES Y AUDITORIA
+    - registrado_por, aprobado_por, procesado_por, pagado_por y
+      calculado_por salen SIEMPRE del usuario del token.
+    - Regla (si el profesor la confirma): quien registra una novedad u
+      hora no puede aprobarla.
+    - Solo CONTADOR/SUPERUSUARIO pueden procesar y pagar la nomina.
+    - Registrar en consola/tabla de auditoria los intentos de acceso
+      denegado (403).
+    Depende de: B2 y A1.
+ 
+B5. PRUEBAS AUTOMATICAS POR ROL
+    - Script que, para cada usuario de prueba y cada endpoint, verifica
+      el resultado esperado (200 o 403) segun la matriz. Usar el
+      ejecutor de pruebas integrado de Node, sin instalar dependencias.
+    - Incluir: sin token (401), token vencido, usuario desactivado,
+      usuario bloqueado, rol USUARIO pidiendo datos ajenos.
     Depende de: B1 y B2.
-
-B4. PROCESAR LA NOMINA
-    - Congelar el calculo y generar los recibos con su detalle.
-    - Todo en UNA transaccion: recibos, novedades -> APLICADA, horas ->
-      PROCESADO, cuotas -> DESCONTADA, periodo -> PROCESADO.
-    - Si algo falla, no debe quedar nada guardado.
+ 
+ 
+=====================================================================
+FRENTE C - INTERFAZ SEGUN EL ROL
+=====================================================================
+ 
+C1. PANTALLA DE PERMISOS CON METODOS
+    - Ampliar PermisosPage: ademas de opciones (menu), asignar metodos
+      por perfil, agrupados por subsistema y clase, con casillas de
+      grupo y contador de seleccionados.
+    - Guardar y que el cambio se refleje sin reiniciar el servidor
+      (recarga del mapa de B2).
+    - Asignar varios perfiles a un usuario desde UsuariosPage.
+    Depende de: B1.
+ 
+C2. RUTAS Y ACCIONES SEGUN EL PERMISO
+    - Registrar /seguridad (y subrutas de todos los modulos) en
+      RUTAS_APP con su opcion requerida, de modo que el permiso se
+      aplique tambien al navegar directamente.
+    - Mostrar u ocultar los botones de cada pantalla (crear, editar,
+      eliminar, aprobar, procesar, pagar) segun los metodos permitidos
+      que devuelve el login.
+    - Respuesta 403 del servidor: mensaje claro y AccesoDenegadoPage,
+      sin pantalla negra.
+    Depende de: B1 y B2.
+ 
+C3. PANTALLAS DE AUTOSERVICIO DEL TRABAJADOR (ROL USUARIO)
+    - Menu propio y reducido: Inicio, Mis recibos, Mi contrato, Mis
+      prestamos, Mi perfil, Cambiar clave.
+    - Mis recibos: lista con detalle, vista imprimible y PDF.
+    - No debe ver nada de otras personas ni botones de gestion.
     Depende de: B3.
-
-B5. PAGAR
-    - Marcar recibos como pagados, con metodo de pago y referencia.
-    - Cuando todos esten pagados, el periodo pasa a PAGADO.
-    Depende de: B4.
-
-
+ 
+C4. DASHBOARD SEGUN EL ROL
+    - Trabajador: su ultimo recibo, prestamo activo y proxima cuota.
+    - RRHH: personal activo, contratos por vencer, novedades pendientes.
+    - Contador: periodo actual, estado de la prenomina, recibos
+      pendientes de pago, total de la nomina.
+    - Superusuario: resumen general y usuarios.
+    Depende de: B2.
+ 
+C5. MANEJO DE SESION EN LA INTERFAZ
+    - Sesion expirada: aviso claro y volver al login.
+    - Pantalla obligatoria de cambio de clave tras el primer inicio.
+    - Cierre de sesion limpio (borra la sesion local y llama a /logout).
+    - Pantalla de carga mientras se renueva el token.
+    Depende de: A1 y A2.
+ 
+ 
 =====================================================================
-FRENTE C - SEGURIDAD, RECIBOS Y CALIDAD
+TAREAS TRANSVERSALES (T)
 =====================================================================
-
-C1. SEGURIDAD: USUARIOS, PERFILES Y PERMISOS
-    - CRUD de usuarios (con clave inicial y debe_cambiar_clave),
-      perfiles y asignacion de permisos por opcion.
-    - Registrar la ruta /seguridad en RUTAS_APP con su opcion
-      SEGURIDAD (hoy solo existe en el menu).
-    - Proteger: no permitir que un usuario se quite sus propios
-      permisos de administrador.
-    Depende de: nada.
-
-C2. DOCUMENTACION
-    - Actualizar el PDF del modelo de datos para que coincida con la
-      base real (migraciones 001 a 008).
-    - README de instalacion: requisitos, .env, migrar, sembrar,
-      arrancar servidor y cliente.
-    - Archivo CONVENCIONES.md en la raiz con las reglas de la seccion 0.
-    Depende de: nada.
-
-C3. RECIBO DE PAGO
-    - Listado de recibos con datos reales, vista de detalle,
-      impresion y exportacion a PDF.
-    Depende de: B4.
-
-C4. DASHBOARD CON DATOS REALES DE NOMINA
-    - Total de nomina del periodo, recibos pendientes y pagados,
-      evolucion de periodos.
-    Depende de: B4.
-
-C5. AUTENTICACION REAL CON TOKEN
-    - Hoy el servidor identifica al usuario con el header x-usuario-id,
-      que cualquiera puede falsificar. Reemplazarlo por una sesion
-      firmada (token) y aplicar el control de permisos en el servidor.
-    - Toca TODAS las rutas: hacerlo en una ventana acordada, cuando los
-      tres tengan sus pull requests integrados.
-    Depende de: C1.
-
-
+ 
+T1. DECISION DEL MODELO Y MIGRACION 009
+    - Resolver D1, D2 y D3 con el profesor.
+    - Despues, la migracion aditiva 009 con las reglas de integridad
+      (nada de DROP). Probar primero en una branch de Neon y comprobar
+      con consultas que los datos actuales no violan las reglas.
+    Quien: el que termine primero. Depende de: respuesta del profesor.
+ 
+T2. DOCUMENTACION
+    - Actualizar el diagrama de datos para que refleje la base real
+      (o v8, segun lo que se decida).
+    - README con los 5 roles, los usuarios de prueba (sin claves), como
+      cargar los datos de seguridad y como correr las pruebas por rol.
+    Depende de: B1.
+ 
+T3. GUION DE DEMOSTRACION
+    - Recorrido para el profesor con los 5 perfiles: entrar como cada
+      uno y mostrar que el menu y las acciones cambian; intentar una
+      accion no permitida y mostrar el 403; mostrar al trabajador
+      viendo solo sus recibos.
+    Depende de: C2 y C3.
+ 
+ 
 =====================================================================
 RELEVO (QUIEN TERMINE PRIMERO TOMA UNA)
 =====================================================================
-
-R1. Ocultar "Nueva empresa" si se decide que cada usuario administra
-    una sola empresa.
-R2. Revisar en el navegador las 18 pantallas, en celular y escritorio.
-R3. Quitar el BOM de tres archivos: server/src/controllers/
-    cargos.controller.js, server/src/services/cargos.service.js y
-    server/src/routes/rrhh-contratos.routes.js.
-R4. Pantalla de cambio obligatorio de clave (mejora futura).
-
-
+ 
+R1. Revisar las 18 pantallas con cada rol y anotar que se ve de mas o
+    de menos.
+R2. Mensajes de error y estados vacios coherentes en las pantallas que
+    el rol no puede usar.
+R3. Quitar los BOM que quedaron en tres archivos (cargos.controller.js,
+    cargos.service.js y rrhh-contratos.routes.js).
+R4. Revisar que ninguna clave, token o secreto quede en git o en
+    registros de consola.
+R5. Politica de clave mas completa (historial, caducidad). Es una
+    mejora futura.
+ 
+ 
 =====================================================================
-AL FINAL (LOS TRES)
+CRITERIO DE TERMINADO PARA ESTA FASE
 =====================================================================
-
-1. Prueba de punta a punta: crear periodo, calcular prenomina,
-   procesar, generar recibos y pagar.
-2. Ajustar las reglas con las respuestas del profesor.
-3. Demostracion.
-
-
-=====================================================================
-REGLAS DE NOMINA (VALORES POR DEFECTO, POR CONFIRMAR)
-=====================================================================
-
-Confirmado por el profesor:
-- Un solo contrato vigente por empleado.
-- Las horas extra van como una linea aparte en el recibo.
-- Para sueldo fijo el calculo es "sencillo".
-
-Por defecto (quedan como parametros editables, marcados "por confirmar"):
-- Sueldo fijo mensual: se paga el sueldo completo.
-- Sueldo fijo quincenal: la mitad del sueldo mensual.
-- Sueldo fijo semanal: sueldo mensual x 12 / 52.
-- Valor de la hora normal: sueldo mensual / 30 / 8.
-- Hora extra: valor de la hora normal x 1,5 (recargo de 50 %).
-- Pago por horas: horas ordinarias x tarifa; las extras aparte con el
-  mismo recargo. En ese caso el monto del contrato es la tarifa por
-  hora.
-- Aportes de ley: los porcentajes de la tarea A2, sin topes hasta que
-  se confirmen.
-- Fuera del alcance por ahora: ISLR, vacaciones, utilidades y
-  prestaciones sociales.
-
-Preguntas todavia sin respuesta del profesor:
-- Valor del recargo de las horas extra (50 %?) y bono nocturno.
-- Como se paga a quien cobra por horas.
-- Semanal: sueldo x 12 / 52 o sueldo / 4.
-- Porcentajes y topes de los aportes de ley.
-- Si los bonos entran en la base de los aportes.
-- Si se calculan vacaciones, utilidades, prestaciones e ISLR.
-- Interes de los prestamos.
-
-Nota: los porcentajes de ley de este documento se tomaron de fuentes
-secundarias y deben confirmarse con el profesor o un contador antes de
-darlos por definitivos.
+ 
+1. Cada uno de los 4 roles con sesion ve solo su menu y sus botones.
+2. Una llamada a la API sin token devuelve 401, y con el rol
+   equivocado devuelve 403 (comprobado con la prueba automatica B5).
+3. El rol Usuario solo puede ver sus propios datos.
+4. Las claves temporales obligan a cambiarse en el primer inicio.
+5. pnpm lint (maximo 3 avisos), pnpm build y la prueba por rol pasan.
+6. Ninguna clave ni secreto en el repositorio.

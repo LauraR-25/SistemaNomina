@@ -32,6 +32,8 @@ export function TablaUsuarios({
   perfiles = [],
   onEditar,
   onCambiarEstado,
+  onRestablecerClave,
+  onCambiarBloqueo,
   ...props
 }) {
   const registros = datos ?? filas ?? [];
@@ -123,6 +125,18 @@ export function TablaUsuarios({
         label: fila.activo ? 'Desactivar' : 'Activar',
         icon: fila.activo ? 'lock' : 'check',
         onClick: () => onCambiarEstado(fila),
+      },
+      onRestablecerClave && {
+        id: 'restablecer-clave',
+        label: 'Restablecer clave',
+        icon: 'key',
+        onClick: () => onRestablecerClave(fila),
+      },
+      onCambiarBloqueo && {
+        id: 'bloqueo',
+        label: fila.bloqueado_hasta ? 'Desbloquear' : 'Bloquear',
+        icon: fila.bloqueado_hasta ? 'check' : 'lock',
+        onClick: () => onCambiarBloqueo(fila),
       },
     ].filter(Boolean);
 

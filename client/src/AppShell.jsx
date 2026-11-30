@@ -7,6 +7,7 @@ import { useAuth } from './hooks/auth-rbac/useAuth.js';
 import { MainLayout } from './layouts/MainLayout.jsx';
 import { LoginPage } from './pages/auth-rbac/LoginPage.jsx';
 import { SeguridadNominaPage } from './pages/auth-rbac/SeguridadNominaPage.jsx';
+import { CambiarClavePage } from './pages/auth-rbac/CambiarClavePage.jsx';
 import { AccesoDenegadoPage } from './pages/system/AccesoDenegadoPage.jsx';
 import { NotFoundPage } from './pages/system/NotFoundPage.jsx';
 import { RUTAS_APP, resolverRuta } from './router/AppRouter.jsx';
@@ -143,6 +144,15 @@ export function AppShell() {
 
   if (ruta === '/login' || !sesion) {
     return <LoginPage onContinuar={irASeguridadNomina} />;
+  }
+
+  if (sesion.usuario?.debeCambiarClave) {
+    return (
+      <CambiarClavePage
+        obligatoria
+        onCerrarSesion={manejarCerrarSesion}
+      />
+    );
   }
 
   if (ruta === '/seguridad-nomina') {

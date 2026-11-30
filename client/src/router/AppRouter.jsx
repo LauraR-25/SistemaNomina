@@ -14,6 +14,18 @@ export const RUTAS_APP = [
     requiereSeguridadNomina: false,
   },
   {
+    path: '/cambiar-clave',
+    vista: 'CambiarClavePage',
+    protegida: true,
+    requiereSeguridadNomina: true,
+  },
+  {
+    path: '/mi-perfil',
+    vista: 'MiPerfilPage',
+    protegida: true,
+    requiereSeguridadNomina: true,
+  },
+  {
     path: '/inicio',
     vista: 'DashboardPage',
     protegida: true,

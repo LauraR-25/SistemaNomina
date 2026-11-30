@@ -61,13 +61,13 @@ export function UsuarioForm({
           />
         </FormField>
 
-        <FormField label="Persona asociada">
+        <FormField label="Persona asociada" required>
           <Select
             name="persona_id"
             value={String(estado.persona_id ?? '')}
             onChange={(evento) => actualizar('persona_id', evento.target.value)}
             options={opcionesPersonas}
-            placeholder="Sin persona asociada"
+            placeholder="Selecciona una persona"
             disabled={loading}
           />
         </FormField>
@@ -130,15 +130,23 @@ export function UsuarioForm({
           description="Permite el ingreso al sistema."
           onChange={(evento) => actualizar('activo', evento.target.checked)}
         />
-        <Switch
-          checked={estado.debe_cambiar_clave}
-          disabled={loading}
-          label="Debe cambiar la clave"
-          description="Exige una nueva contraseña en el primer ingreso."
-          onChange={(evento) =>
-            actualizar('debe_cambiar_clave', evento.target.checked)
-          }
-        />
+        {!creando && (
+          <Switch
+            checked={estado.debe_cambiar_clave}
+            disabled={loading}
+            label="Debe cambiar la clave"
+            description="Exige una nueva contraseña en el primer ingreso."
+            onChange={(evento) =>
+              actualizar('debe_cambiar_clave', evento.target.checked)
+            }
+          />
+        )}
+        {creando && (
+          <p className={styles.vacio}>
+            Al crear el usuario se le exigirá cambiar la clave en el primer
+            inicio de sesión.
+          </p>
+        )}
       </div>
 
       <div className={styles.acciones}>

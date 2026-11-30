@@ -1,4 +1,5 @@
 import { pool } from '../config/db.js';
+import { estaBloqueado } from '../services/auth-lockout.js';
 import { verificarTokenSesion } from '../services/token-sesion.service.js';
 
 const OPCION_POR_RUTA = {
@@ -28,7 +29,7 @@ export async function verificarSesionFirmada(req, res, next) {
 
   try {
     const usuarioRes = await pool.query(
-      `SELECT id, empresa_id, persona_id, username, activo
+      `SELECT id, empresa_id, persona_id, username, activo, debe_cambiar_clave, bloqueado_hasta
        FROM usuario
        WHERE id = $1 AND empresa_id = $2
        LIMIT 1`,
@@ -42,22 +43,41 @@ export async function verificarSesionFirmada(req, res, next) {
     }
 
     const usuario = usuarioRes.rows[0];
+
+    if (estaBloqueado(usuario.bloqueado_hasta)) {
+      return res.status(401).json({
+        ok: false,
+        code: 'USUARIO_BLOQUEADO',
+        message: 'Tu usuario está bloqueado temporalmente. Intenta más tarde.',
+      });
+    }
+
     req.usuario = usuario;
 
-    const empresaHeader = req.headers['x-empresa-id'];
-    if (empresaHeader && String(empresaHeader) !== String(usuario.empresa_id)) {
+    // La identidad SIEMPRE sale del token firmado; nunca de cabeceras del cliente.
+    const rutaActual = String(req.originalUrl || req.url || '').split('?')[0];
+    const rutasPermitidasSinCambiarClave = new Set([
+      '/api/auth/me',
+      '/api/auth/cambiar-clave',
+      '/api/auth/logout',
+      '/api/auth/refresh',
+    ]);
+    const esRutaDeSesionPermitida =
+      rutasPermitidasSinCambiarClave.has(rutaActual);
+
+    if (usuario.debe_cambiar_clave && !esRutaDeSesionPermitida) {
       return res.status(403).json({
         ok: false,
-        message: 'La empresa indicada no coincide con la sesión autenticada.',
+        code: 'DEBE_CAMBIAR_CLAVE',
+        message:
+          'Debes cambiar tu clave antes de continuar usando el sistema.',
       });
     }
 
     req.headers['x-usuario-id'] = String(usuario.id);
     req.headers['x-empresa-id'] = String(usuario.empresa_id);
 
-    const segmentosRuta = String(req.originalUrl || req.url || '')
-      .split('?')[0]
-      .split('/');
+    const segmentosRuta = rutaActual.split('/');
     const entrada = Object.entries(OPCION_POR_RUTA)
       .find(([prefijo]) => segmentosRuta.includes(prefijo.slice(1)));
 

@@ -3,31 +3,49 @@ const BASE_URL =
     ? `${import.meta.env.VITE_API_URL.replace(/\/$/, '')}/api`
     : 'http://localhost:3000/api';
 
+const RUTAS_SIN_REFRESH = new Set([
+  '/auth/login',
+  '/auth/refresh',
+  '/auth/logout',
+]);
+
 let sesionActiva = null;
+let refrescando = null;
+let manejadores = {
+  onSesionRenovada: null,
+  onSesionExpirada: null,
+};
 
 export function configurarSesionApi(sesion) {
   sesionActiva = sesion || null;
 }
 
-export async function peticionApi(endpoint, opciones = {}) {
+export function configurarManejadoresSesion(nuevos = {}) {
+  manejadores = { ...manejadores, ...nuevos };
+}
+
+function construirHeaders(opciones, sesion) {
   const headers = {
     'Content-Type': 'application/json',
     ...(opciones.headers || {}),
   };
 
-  if (sesionActiva?.token) {
-    headers.Authorization = `Bearer ${sesionActiva.token}`;
+  if (sesion?.token) {
+    headers.Authorization = `Bearer ${sesion.token}`;
   }
 
-  if (sesionActiva?.empresa?.id) {
-    headers['x-empresa-id'] = String(sesionActiva.empresa.id);
+  if (sesion?.empresa?.id) {
+    headers['x-empresa-id'] = String(sesion.empresa.id);
   }
 
-  const url = `${BASE_URL}${endpoint.startsWith('/') ? endpoint : `/${endpoint}`}`;
+  return headers;
+}
 
+async function ejecutar(url, opciones, sesion) {
   const response = await fetch(url, {
     ...opciones,
-    headers,
+    credentials: 'include',
+    headers: construirHeaders(opciones, sesion),
   });
 
   let data = null;
@@ -37,10 +55,15 @@ export async function peticionApi(endpoint, opciones = {}) {
     data = null;
   }
 
+  return { response, data };
+}
+
+function normalizarRespuesta(response, data) {
   if (!response.ok || (data && data.ok === false)) {
     return {
       ok: false,
       status: response.status,
+      code: data?.code ?? null,
       message: data?.message || 'Error en la solicitud al servidor.',
       data: data?.data ?? null,
     };
@@ -52,6 +75,57 @@ export async function peticionApi(endpoint, opciones = {}) {
     message: data?.message || 'Operación exitosa.',
     data: data?.data ?? data,
   };
+}
+
+async function ejecutarRefresh() {
+  try {
+    const { response, data } = await ejecutar(
+      `${BASE_URL}/auth/refresh`,
+      { method: 'POST', body: JSON.stringify({}) },
+      null
+    );
+
+    if (!response.ok || !data?.ok || !data?.sesion) return null;
+
+    sesionActiva = data.sesion;
+    manejadores.onSesionRenovada?.(data.sesion);
+    return data.sesion;
+  } catch {
+    return null;
+  }
+}
+
+function renovarSesion() {
+  if (!refrescando) {
+    refrescando = ejecutarRefresh().finally(() => {
+      refrescando = null;
+    });
+  }
+  return refrescando;
+}
+
+export function renovarSesionApi() {
+  return renovarSesion();
+}
+
+export async function peticionApi(endpoint, opciones = {}) {
+  const ruta = endpoint.startsWith('/') ? endpoint : `/${endpoint}`;
+  const url = `${BASE_URL}${ruta}`;
+  const omitirRefresh = RUTAS_SIN_REFRESH.has(ruta);
+
+  let { response, data } = await ejecutar(url, opciones, sesionActiva);
+
+  if (response.status === 401 && !omitirRefresh && sesionActiva) {
+    const sesionRenovada = await renovarSesion();
+
+    if (sesionRenovada) {
+      ({ response, data } = await ejecutar(url, opciones, sesionActiva));
+    } else {
+      manejadores.onSesionExpirada?.();
+    }
+  }
+
+  return normalizarRespuesta(response, data);
 }
 
 export const api = {

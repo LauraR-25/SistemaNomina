@@ -89,7 +89,7 @@ export function Topbar({
       <div className={styles.derecha}>
         <CompanyBadge />
         <NotificationsPanel />
-        <UserMenu onCerrarSesion={onCerrarSesion} />
+        <UserMenu onCerrarSesion={onCerrarSesion} onNavegar={onNavegar} />
       </div>
     </header>
   );

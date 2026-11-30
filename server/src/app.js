@@ -3,11 +3,28 @@ import cors from 'cors';
 import { testConnection } from './config/db.js';
 import routes from './routes/index.js';
 import { errorMiddleware } from './middlewares/error.middleware.js';
+import { middlewareCookies } from './utils/cookies.js';
 
 const app = express();
 
-app.use(cors());
+const origenesPermitidos = (process.env.CLIENT_ORIGIN || 'http://localhost:5173')
+  .split(',')
+  .map((origen) => origen.trim())
+  .filter(Boolean);
+
+app.use(
+  cors({
+    credentials: true,
+    origin(origen, callback) {
+      if (!origen || origenesPermitidos.includes(origen)) {
+        return callback(null, true);
+      }
+      return callback(null, false);
+    },
+  })
+);
 app.use(express.json());
+app.use(middlewareCookies);
 
 app.get('/health', async (req, res) => {
   try {

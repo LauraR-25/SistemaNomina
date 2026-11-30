@@ -11,19 +11,23 @@ export function crearModeloLoginPage() {
   };
 }
 
-export async function procesarLoginPage(modeloActual, { username, password }) {
+export async function procesarLoginPage(
+  modeloActual,
+  { username, password, empresa }
+) {
   const cargando = {
     ...modeloActual,
     formulario: {
       ...modeloActual.formulario,
       username,
       password,
+      empresa,
       loading: true,
       notificacion: null,
     },
   };
 
-  const resultado = await enviarLogin({ username, password });
+  const resultado = await enviarLogin({ username, password, empresa });
 
   if (!resultado.ok) {
     return {
@@ -82,6 +86,14 @@ export function obtenerMensajeLogin(mensaje, status) {
 
   if (status === 423) {
     return 'Tu usuario está bloqueado temporalmente por 15 minutos tras varios intentos fallidos. Inténtalo de nuevo más tarde.';
+  }
+
+  if (status === 409) {
+    const detalle = String(mensaje ?? '').trim();
+    return (
+      detalle ||
+      'Ese usuario existe en más de una empresa. Indica el RIF de tu empresa.'
+    );
   }
 
   const texto = String(mensaje ?? '').trim();

@@ -4,7 +4,7 @@ import { useAuth } from '../../../hooks/auth-rbac/useAuth.js';
 import cx from '../../../utils/cx.js';
 import styles from './UserMenu.module.css';
 
-export function UserMenu({ onCerrarSesion, className }) {
+export function UserMenu({ onCerrarSesion, onNavegar, className }) {
   const { usuario, perfiles } = useAuth();
 
   const nombre = usuario?.nombreCompleto || usuario?.username || 'Usuario';
@@ -20,7 +20,13 @@ export function UserMenu({ onCerrarSesion, className }) {
       id: 'mi-perfil',
       label: 'Mi perfil',
       icon: 'user',
-      disabled: true,
+      onClick: () => onNavegar?.('/mi-perfil'),
+    },
+    {
+      id: 'cambiar-clave',
+      label: 'Cambiar clave',
+      icon: 'key',
+      onClick: () => onNavegar?.('/cambiar-clave'),
     },
     {
       id: 'cerrar-sesion',

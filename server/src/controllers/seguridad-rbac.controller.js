@@ -1,6 +1,7 @@
 ﻿import {
   actualizarPerfil,
   actualizarUsuario,
+  cambiarBloqueoUsuario,
   cambiarEstadoUsuario,
   crearPerfil,
   crearUsuario,
@@ -10,6 +11,7 @@
   listarPerfiles,
   listarPermisosPerfil,
   listarUsuarios,
+  restablecerClaveUsuario,
   validarPerfil,
   validarUsuario,
 } from '../services/seguridad-rbac.service.js';
@@ -23,6 +25,8 @@ export async function getUsuarios(req,res,next) { try { const empresaId=requerir
 export async function postUsuario(req,res,next) { const v=validarUsuario(req.body); if(!v.valido)return bad(res,v); try { const empresaId=requerirEmpresa(req,res); if(!empresaId)return; const data=await crearUsuario(v.datos,empresaId); res.status(201).json({ok:true,message:'Usuario creado.',data}); } catch(err){next(err);} }
 export async function patchUsuario(req,res,next) { const v=validarUsuario(req.body); if(!v.valido)return bad(res,v); try { const empresaId=requerirEmpresa(req,res); if(!empresaId)return; const data=await actualizarUsuario(req.params.id,v.datos,empresaId,usuarioSesion(req)); res.json({ok:true,message:'Usuario actualizado.',data}); } catch(err){next(err);} }
 export async function patchEstadoUsuario(req,res,next) { try { const empresaId=requerirEmpresa(req,res); if(!empresaId)return; const activo=req.body?.activo===true; const data=await cambiarEstadoUsuario(req.params.id,activo,empresaId,usuarioSesion(req)); res.json({ok:true,message:activo?'Usuario activado.':'Usuario desactivado.',data}); } catch(err){next(err);} }
+export async function postRestablecerClave(req,res,next) { try { const empresaId=requerirEmpresa(req,res); if(!empresaId)return; const data=await restablecerClaveUsuario(req.params.id,empresaId); res.json({ok:true,message:'Clave restablecida. Entrega la clave temporal al usuario.',data}); } catch(err){next(err);} }
+export async function postBloqueoUsuario(req,res,next) { try { const empresaId=requerirEmpresa(req,res); if(!empresaId)return; const bloqueado=req.body?.bloqueado===true; const data=await cambiarBloqueoUsuario(req.params.id,bloqueado,empresaId); res.json({ok:true,message:bloqueado?'Usuario bloqueado.':'Usuario desbloqueado.',data}); } catch(err){next(err);} }
 
 export async function getPerfiles(req,res,next) { try { const empresaId=requerirEmpresa(req,res); if(!empresaId)return; res.json({ok:true,data:await listarPerfiles(empresaId)}); } catch(err){next(err);} }
 export async function postPerfil(req,res,next) { const v=validarPerfil(req.body); if(!v.valido)return bad(res,v); try { const empresaId=requerirEmpresa(req,res); if(!empresaId)return; const data=await crearPerfil(v.datos,empresaId); res.status(201).json({ok:true,message:'Perfil creado.',data}); } catch(err){next(err);} }

@@ -1,8 +1,29 @@
 ﻿import bcrypt from 'bcryptjs';
+import crypto from 'node:crypto';
 import { pool, withTransaction } from '../config/db.js';
+import { revocarSesionesUsuario } from './refresh-token.service.js';
 
 function fallar(status, mensaje) { const error = new Error(mensaje); error.status = status; return error; }
 function texto(valor, longitud = 200) { if (valor == null) return null; return String(valor).trim().slice(0, longitud) || null; }
+
+function generarClaveTemporal() {
+  const mayusculas = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+  const minusculas = 'abcdefghijkmnpqrstuvwxyz';
+  const numeros = '23456789';
+  const todos = `${mayusculas}${minusculas}${numeros}`;
+  const elegir = (conjunto) => conjunto[crypto.randomInt(conjunto.length)];
+  const caracteres = [
+    elegir(mayusculas),
+    elegir(minusculas),
+    elegir(numeros),
+  ];
+  while (caracteres.length < 12) caracteres.push(elegir(todos));
+  for (let i = caracteres.length - 1; i > 0; i -= 1) {
+    const j = crypto.randomInt(i + 1);
+    [caracteres[i], caracteres[j]] = [caracteres[j], caracteres[i]];
+  }
+  return caracteres.join('');
+}
 
 export function validarUsuario(body = {}, actual = null) {
   const errores = [];
@@ -29,9 +50,9 @@ export function validarPerfil(body = {}) {
   return { valido: errores.length === 0, errores, datos: { nombrePerfil, descripcion, activo } };
 }
 
-export async function listarUsuarios(empresaId) {
+export async function listarUsuarios(empresaId, cliente = pool) {
   if (!empresaId) throw fallar(400, 'Debes indicar la empresa de la sesión (x-empresa-id).');
-  const res = await pool.query(`SELECT u.*, p.cedula, p.primer_nombre, p.segundo_nombre, p.primer_apellido, p.segundo_apellido,
+  const res = await cliente.query(`SELECT u.*, p.cedula, p.primer_nombre, p.segundo_nombre, p.primer_apellido, p.segundo_apellido,
     COALESCE(json_agg(json_build_object('id', pf.id, 'nombre_perfil', pf.nombre_perfil) ORDER BY pf.nombre_perfil)
       FILTER (WHERE pf.id IS NOT NULL), '[]'::json) AS perfiles
     FROM usuario u LEFT JOIN persona p ON p.id = u.persona_id
@@ -41,29 +62,33 @@ export async function listarUsuarios(empresaId) {
   return res.rows.map((row) => ({ ...row, persona: { id: row.persona_id, cedula: row.cedula, primer_nombre: row.primer_nombre, segundo_nombre: row.segundo_nombre, primer_apellido: row.primer_apellido, segundo_apellido: row.segundo_apellido } }));
 }
 
-export async function obtenerUsuario(id, empresaId) {
-  const usuarios = await listarUsuarios(empresaId);
+export async function obtenerUsuario(id, empresaId, cliente = pool) {
+  const usuarios = await listarUsuarios(empresaId, cliente);
   return usuarios.find((usuario) => String(usuario.id) === String(id)) ?? null;
 }
 
 export async function crearUsuario(datos, empresaId) {
   if (!empresaId) throw fallar(400, 'Debes indicar la empresa de la sesión (x-empresa-id).');
+  if (!datos.personaId) throw fallar(400, 'Debes asociar una persona existente para crear el usuario.');
   return withTransaction(async (client) => {
     if (datos.personaId) {
       const persona = await client.query('SELECT id FROM persona WHERE id = $1 AND empresa_id = $2', [datos.personaId, empresaId]);
       if (!persona.rows[0]) throw fallar(400, 'La persona indicada no pertenece a la empresa.');
+      const usuarioExistente = await client.query('SELECT id FROM usuario WHERE empresa_id = $1 AND persona_id = $2 LIMIT 1', [empresaId, datos.personaId]);
+      if (usuarioExistente.rows[0]) throw fallar(409, 'La persona ya tiene un usuario asignado en esta empresa.');
     }
     for (const perfilId of datos.perfiles) {
       const perfil = await client.query('SELECT id FROM perfil WHERE id = $1 AND empresa_id = $2 AND activo = TRUE', [perfilId, empresaId]);
       if (!perfil.rows[0]) throw fallar(400, 'Uno de los perfiles indicados no existe o está inactivo.');
     }
     const hash = await bcrypt.hash(datos.password, 10);
+    // A3: un usuario recién creado siempre debe cambiar la clave en el primer inicio.
     const usuario = await client.query(`INSERT INTO usuario (empresa_id, persona_id, username, password_hash, activo, debe_cambiar_clave, intentos_fallidos)
-      VALUES ($1,$2,$3,$4,$5,$6,0) RETURNING id`, [empresaId, datos.personaId, datos.username, hash, datos.activo, datos.debeCambiarClave]);
+      VALUES ($1,$2,$3,$4,$5,TRUE,0) RETURNING id`, [empresaId, datos.personaId, datos.username, hash, datos.activo]);
     for (const perfilId of datos.perfiles) {
       await client.query('INSERT INTO usuario_perfil (usuario_id, perfil_id) VALUES ($1,$2) ON CONFLICT DO NOTHING', [usuario.rows[0].id, perfilId]);
     }
-    return obtenerUsuario(usuario.rows[0].id, empresaId);
+    return obtenerUsuario(usuario.rows[0].id, empresaId, client);
   });
 }
 
@@ -77,6 +102,37 @@ async function perfilTieneSeguridad(client, perfilId) {
   return Boolean(res.rows[0]?.existe);
 }
 
+async function usuarioEsSuperusuario(client, usuarioId) {
+  const res = await client.query(
+    `SELECT EXISTS(
+       SELECT 1
+       FROM usuario_perfil up
+       INNER JOIN perfil pf ON pf.id = up.perfil_id AND pf.activo = TRUE
+       INNER JOIN permiso_opcion po ON po.perfil_id = pf.id
+       INNER JOIN opcion o ON o.id = po.opcion_id AND o.nombre = 'SEGURIDAD'
+       WHERE up.usuario_id = $1
+     ) AS existe`,
+    [usuarioId]
+  );
+  return Boolean(res.rows[0]?.existe);
+}
+
+async function contarSuperusuariosActivos(client, empresaId, excluirUsuarioId = null) {
+  const res = await client.query(
+    `SELECT COUNT(DISTINCT u.id) AS total
+     FROM usuario u
+     INNER JOIN usuario_perfil up ON up.usuario_id = u.id
+     INNER JOIN perfil pf ON pf.id = up.perfil_id AND pf.activo = TRUE
+     INNER JOIN permiso_opcion po ON po.perfil_id = pf.id
+     INNER JOIN opcion o ON o.id = po.opcion_id AND o.nombre = 'SEGURIDAD'
+     WHERE u.empresa_id = $1
+       AND u.activo = TRUE
+       AND ($2::uuid IS NULL OR u.id <> $2::uuid)`,
+    [empresaId, excluirUsuarioId]
+  );
+  return Number(res.rows[0]?.total || 0);
+}
+
 export async function actualizarUsuario(id, datos, empresaId, usuarioActualId) {
   if (!empresaId) throw fallar(400, 'Debes indicar la empresa de la sesión (x-empresa-id).');
   return withTransaction(async (client) => {
@@ -85,15 +141,31 @@ export async function actualizarUsuario(id, datos, empresaId, usuarioActualId) {
     if (datos.personaId) {
       const persona = await client.query('SELECT id FROM persona WHERE id = $1 AND empresa_id = $2', [datos.personaId, empresaId]);
       if (!persona.rows[0]) throw fallar(400, 'La persona indicada no pertenece a la empresa.');
+      const conflicto = await client.query('SELECT id FROM usuario WHERE empresa_id = $1 AND persona_id = $2 AND id <> $3 LIMIT 1', [empresaId, datos.personaId, id]);
+      if (conflicto.rows[0]) throw fallar(409, 'La persona ya tiene otro usuario asignado en esta empresa.');
     }
-    if (String(usuarioActualId) === String(id)) {
-      const propios = await perfilesUsuario(client, usuarioActualId);
-      if (propios.some((perfil) => perfil.nombre_perfil === 'ADMIN')) {
-        let mantieneSeguridad = false;
-        for (const perfilId of datos.perfiles) if (await perfilTieneSeguridad(client, perfilId)) mantieneSeguridad = true;
-        if (!mantieneSeguridad) throw fallar(409, 'No puedes quitarte tus propios permisos de seguridad o administración.');
-      }
+
+    const eraSuperusuario = await usuarioEsSuperusuario(client, id);
+    const esPropio = String(usuarioActualId) === String(id);
+    const propios = esPropio ? await perfilesUsuario(client, usuarioActualId) : [];
+    let conservaSeguridad = false;
+    for (const perfilId of datos.perfiles) {
+      if (await perfilTieneSeguridad(client, perfilId)) conservaSeguridad = true;
     }
+
+    if (esPropio && propios.some((perfil) => perfil.nombre_perfil === 'ADMIN') && !conservaSeguridad) {
+      throw fallar(409, 'No puedes quitarte tus propios permisos de seguridad o administración.');
+    }
+
+    if (esPropio && !datos.activo) {
+      throw fallar(409, 'No puedes desactivar tu propio usuario.');
+    }
+
+    if (eraSuperusuario && (!conservaSeguridad || !datos.activo)) {
+      const otros = await contarSuperusuariosActivos(client, empresaId, id);
+      if (otros < 1) throw fallar(409, 'No puedes dejar el sistema sin un Superusuario activo.');
+    }
+
     for (const perfilId of datos.perfiles) {
       const perfil = await client.query('SELECT id FROM perfil WHERE id = $1 AND empresa_id = $2 AND activo = TRUE', [perfilId, empresaId]);
       if (!perfil.rows[0]) throw fallar(400, 'Uno de los perfiles indicados no existe o está inactivo.');
@@ -103,15 +175,80 @@ export async function actualizarUsuario(id, datos, empresaId, usuarioActualId) {
       WHERE id=$6 AND empresa_id=$7`, [datos.username, datos.personaId, datos.activo, datos.debeCambiarClave, hash, id, empresaId]);
     await client.query('DELETE FROM usuario_perfil WHERE usuario_id=$1', [id]);
     for (const perfilId of datos.perfiles) await client.query('INSERT INTO usuario_perfil (usuario_id, perfil_id) VALUES ($1,$2)', [id, perfilId]);
-    return obtenerUsuario(id, empresaId);
+    if (hash || !datos.activo) await revocarSesionesUsuario(id, client);
+    return obtenerUsuario(id, empresaId, client);
   });
 }
 
 export async function cambiarEstadoUsuario(id, activo, empresaId, usuarioActualId) {
   if (String(usuarioActualId) === String(id) && !activo) throw fallar(409, 'No puedes desactivar tu propio usuario.');
-  const res = await pool.query(`UPDATE usuario SET activo=$1, updated_at=now() WHERE id=$2 AND empresa_id=$3 RETURNING id,activo`, [activo, id, empresaId]);
-  if (!res.rows[0]) throw fallar(404, 'El usuario no fue encontrado.');
-  return res.rows[0];
+  return withTransaction(async (client) => {
+    const actual = await client.query('SELECT id, activo FROM usuario WHERE id = $1 AND empresa_id = $2', [id, empresaId]);
+    if (!actual.rows[0]) throw fallar(404, 'El usuario no fue encontrado.');
+
+    if (!activo && actual.rows[0].activo && (await usuarioEsSuperusuario(client, id))) {
+      const otros = await contarSuperusuariosActivos(client, empresaId, id);
+      if (otros < 1) throw fallar(409, 'No puedes dejar el sistema sin un Superusuario activo.');
+    }
+
+    const res = await client.query(
+      'UPDATE usuario SET activo=$1, updated_at=now() WHERE id=$2 AND empresa_id=$3 RETURNING id,activo',
+      [activo, id, empresaId]
+    );
+    if (!activo) await revocarSesionesUsuario(id, client);
+    return res.rows[0];
+  });
+}
+
+export async function restablecerClaveUsuario(id, empresaId) {
+  if (!empresaId) throw fallar(400, 'Debes indicar la empresa de la sesión (x-empresa-id).');
+  return withTransaction(async (client) => {
+    const usuario = await client.query('SELECT id, username FROM usuario WHERE id = $1 AND empresa_id = $2', [id, empresaId]);
+    if (!usuario.rows[0]) throw fallar(404, 'El usuario no fue encontrado.');
+
+    const claveTemporal = generarClaveTemporal();
+    const hash = await bcrypt.hash(claveTemporal, 10);
+
+    await client.query(
+      `UPDATE usuario
+       SET password_hash = $1,
+           debe_cambiar_clave = TRUE,
+           intentos_fallidos = 0,
+           bloqueado_hasta = NULL,
+           updated_at = now()
+       WHERE id = $2 AND empresa_id = $3`,
+      [hash, id, empresaId]
+    );
+
+    await revocarSesionesUsuario(id, client);
+
+    return {
+      id: usuario.rows[0].id,
+      username: usuario.rows[0].username,
+      clave_temporal: claveTemporal,
+    };
+  });
+}
+
+export async function cambiarBloqueoUsuario(id, bloqueado, empresaId) {
+  if (!empresaId) throw fallar(400, 'Debes indicar la empresa de la sesión (x-empresa-id).');
+  return withTransaction(async (client) => {
+    const usuario = await client.query('SELECT id FROM usuario WHERE id = $1 AND empresa_id = $2', [id, empresaId]);
+    if (!usuario.rows[0]) throw fallar(404, 'El usuario no fue encontrado.');
+
+    const res = await client.query(
+      `UPDATE usuario
+       SET bloqueado_hasta = CASE WHEN $1 THEN now() + interval '100 years' ELSE NULL END,
+           intentos_fallidos = CASE WHEN $1 THEN intentos_fallidos ELSE 0 END,
+           updated_at = now()
+       WHERE id = $2 AND empresa_id = $3
+       RETURNING id, bloqueado_hasta`,
+      [bloqueado, id, empresaId]
+    );
+
+    if (bloqueado) await revocarSesionesUsuario(id, client);
+    return res.rows[0];
+  });
 }
 
 export async function listarPerfiles(empresaId) {

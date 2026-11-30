@@ -37,6 +37,7 @@ export function LoginForm({ onSubmit, loading = false, notificacion = null }) {
     onSubmit?.({
       username: credenciales.username.trim(),
       password: credenciales.password,
+      empresa: credenciales.empresa.trim(),
     });
   }
 
@@ -75,6 +76,25 @@ export function LoginForm({ onSubmit, loading = false, notificacion = null }) {
             disabled={cargando}
             error={Boolean(errores.password)}
             onChange={(evento) => actualizarCampo('password', evento.target.value)}
+          />
+        </FormField>
+
+        <FormField
+          label="Empresa (RIF)"
+          required
+          hint="Indica el RIF de la empresa asociada a tu usuario."
+          error={errores.empresa}
+        >
+          <Input
+            name="empresa"
+            type="text"
+            iconLeft="building"
+            autoComplete="organization"
+            placeholder="J-12345678-9"
+            value={credenciales.empresa}
+            disabled={cargando}
+            error={Boolean(errores.empresa)}
+            onChange={(evento) => actualizarCampo('empresa', evento.target.value)}
           />
         </FormField>
       </div>

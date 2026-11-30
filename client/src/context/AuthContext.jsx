@@ -1,5 +1,17 @@
-import { createContext, useState, useEffect, useLayoutEffect, createElement } from 'react';
-import { configurarSesionApi } from '../services/api.js';
+import {
+  createContext,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  createElement,
+} from 'react';
+import {
+  configurarManejadoresSesion,
+  configurarSesionApi,
+  peticionApi,
+  renovarSesionApi,
+} from '../services/api.js';
 import { enviarLogin } from '../services/auth-rbac.service.js';
 
 const STORAGE_KEY = 'nomina_sesion';
@@ -11,10 +23,9 @@ export function AuthProvider({ children }) {
     try {
       const guardada = localStorage.getItem(STORAGE_KEY);
       if (!guardada) return null;
-      const sesion = JSON.parse(guardada);
-      if (!sesion?.token) return null;
-      if (sesion?.expiresAt && Number(sesion.expiresAt) <= Date.now()) return null;
-      return sesion;
+      const sesionGuardada = JSON.parse(guardada);
+      if (!sesionGuardada?.token) return null;
+      return sesionGuardada;
     } catch {
       return null;
     }
@@ -23,10 +34,49 @@ export function AuthProvider({ children }) {
   const [seguridadNominaAceptada, setSeguridadNominaAceptada] = useState(false);
   const [notificacion, setNotificacion] = useState(null);
   const [loading, setLoading] = useState(false);
+  const refrescoInicial = useRef(false);
 
   useLayoutEffect(() => {
     configurarSesionApi(sesion);
   }, [sesion]);
+
+  useEffect(() => {
+    configurarManejadoresSesion({
+      onSesionRenovada: (sesionNueva) => {
+        setSesion(sesionNueva);
+      },
+      onSesionExpirada: () => {
+        setSesion(null);
+        setSeguridadNominaAceptada(false);
+        setNotificacion({
+          tipo: 'error',
+          mensaje: 'Tu sesión expiró. Inicia sesión nuevamente.',
+        });
+      },
+    });
+  }, []);
+
+  useEffect(() => {
+    if (refrescoInicial.current) return;
+    refrescoInicial.current = true;
+    if (!sesion?.token) return undefined;
+
+    let activo = true;
+
+    renovarSesionApi().then((sesionRenovada) => {
+      if (!activo) return;
+      if (!sesionRenovada) {
+        setSesion(null);
+        setSeguridadNominaAceptada(false);
+      }
+    });
+
+    return () => {
+      activo = false;
+    };
+    // Solo se ejecuta una vez al montar la aplicación.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(() => {
     try {
@@ -40,12 +90,12 @@ export function AuthProvider({ children }) {
     }
   }, [sesion]);
 
-  async function iniciarSesion({ username, password }) {
+  async function iniciarSesion({ username, password, empresa }) {
     setLoading(true);
     setNotificacion(null);
 
     try {
-      const resultado = await enviarLogin({ username, password });
+      const resultado = await enviarLogin({ username, password, empresa });
 
       if (!resultado.ok) {
         setSesion(null);
@@ -87,7 +137,35 @@ export function AuthProvider({ children }) {
     return true;
   }
 
+  async function cambiarClave(datos) {
+    setLoading(true);
+    try {
+      const resultado = await peticionApi('/auth/cambiar-clave', {
+        method: 'POST',
+        body: JSON.stringify(datos),
+      });
+
+      if (resultado.ok && resultado.data?.sesion) {
+        setSesion(resultado.data.sesion);
+      }
+
+      return resultado;
+    } catch {
+      return {
+        ok: false,
+        message: 'Error de conexión con el servidor.',
+        data: null,
+      };
+    } finally {
+      setLoading(false);
+    }
+  }
+
   function cerrarSesion() {
+    void peticionApi('/auth/logout', {
+      method: 'POST',
+      body: JSON.stringify({}),
+    }).catch(() => {});
     setSesion(null);
     setSeguridadNominaAceptada(false);
     setNotificacion(null);
@@ -118,6 +196,7 @@ export function AuthProvider({ children }) {
         loading,
         iniciarSesion,
         aceptarSeguridadNomina,
+        cambiarClave,
         cerrarSesion,
         tienePerfil,
         tieneOpcion,

@@ -68,7 +68,10 @@ export function prepararPayloadUsuario(estado = {}) {
     persona_id: estado.persona_id || null,
     perfiles: normalizarIds(estado.perfiles),
     activo: Boolean(estado.activo),
-    debe_cambiar_clave: Boolean(estado.debe_cambiar_clave),
+    // A3: al crear siempre es obligatorio cambiar la clave en el primer inicio.
+    debe_cambiar_clave: esCreacion(estado)
+      ? true
+      : Boolean(estado.debe_cambiar_clave),
   };
 
   const password = String(estado.password || '').trim();

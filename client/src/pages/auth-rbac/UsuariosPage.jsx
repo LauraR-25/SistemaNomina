@@ -28,6 +28,8 @@ export function UsuariosPage({ onNavegar }) {
     crearUsuario,
     actualizarUsuario,
     cambiarEstadoUsuario,
+    restablecerClaveUsuario,
+    cambiarBloqueoUsuario,
   } = useSeguridad();
   const [texto, setTexto] = useState('');
   const [estado, setEstado] = useState('');
@@ -70,6 +72,23 @@ export function UsuariosPage({ onNavegar }) {
     }
   }
 
+  async function restablecerClave(usuario) {
+    const data = await restablecerClaveUsuario(usuario.id);
+    if (data) {
+      await cargarUsuarios();
+      notificar({ tipo: 'success', titulo: 'Clave restablecida', mensaje: `Clave temporal de ${usuario.username}: ${data.clave_temporal}` });
+    }
+  }
+
+  async function alternarBloqueo(usuario) {
+    const bloqueado = !usuario.bloqueado_hasta;
+    const data = await cambiarBloqueoUsuario(usuario.id, bloqueado);
+    if (data) {
+      await cargarUsuarios();
+      notificar({ tipo: 'success', titulo: bloqueado ? 'Usuario bloqueado' : 'Usuario desbloqueado', mensaje: 'El estado de bloqueo fue actualizado.' });
+    }
+  }
+
   return (
     <div className={styles.pagina}>
       <PageHeader
@@ -91,6 +110,8 @@ export function UsuariosPage({ onNavegar }) {
           perfiles={perfiles}
           onEditar={(usuario) => setUsuarioEditado({ id: usuario.id, datos: usuario })}
           onCambiarEstado={cambiarEstado}
+          onRestablecerClave={restablecerClave}
+          onCambiarBloqueo={alternarBloqueo}
           loading={loading}
           error={error}
           onRetry={cargarUsuarios}

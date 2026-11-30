@@ -1,10 +1,14 @@
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000';
 
-export async function enviarLogin({ username, password }) {
+export async function enviarLogin({ username, password, empresa }) {
+  const cuerpo = { username, password };
+  if (empresa && empresa.trim()) cuerpo.empresa = empresa.trim();
+
   const response = await fetch(`${API_URL}/api/auth/login`, {
     method: 'POST',
+    credentials: 'include',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ username, password }),
+    body: JSON.stringify(cuerpo),
   });
 
   const data = await response.json();
@@ -13,6 +17,7 @@ export async function enviarLogin({ username, password }) {
     return {
       ok: false,
       status: response.status,
+      code: data.code || null,
       message: data.message || 'No se pudo iniciar sesión.',
       sesion: null,
     };

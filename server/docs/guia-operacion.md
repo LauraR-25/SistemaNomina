@@ -29,8 +29,10 @@ Completa `server\.env` localmente:
 | `DATABASE_URL` | Conexión pooled para el servidor. |
 | `DATABASE_URL_DIRECT` | Conexión directa usada preferentemente por las migraciones. |
 | `PORT` | Puerto del servidor; por defecto, `3000`. |
-| `AUTH_SECRET` | Secreto aleatorio de al menos 32 caracteres para firmar sesiones. |
-| `AUTH_TOKEN_TTL_SECONDS` | Duración de la sesión en segundos. |
+| `AUTH_SECRET` | Secreto aleatorio de al menos 32 caracteres para firmar los tokens de acceso. |
+| `AUTH_ACCESS_TTL_SECONDS` | Duración del token de acceso en segundos; por defecto, `900` (15 minutos). |
+| `AUTH_REFRESH_TTL_SECONDS` | Duración del refresh token en segundos; por defecto, `604800` (7 días). |
+| `CLIENT_ORIGIN` | Origen(es) del cliente autorizados por CORS con credenciales (separados por coma). |
 | `SEED_ADMIN_PASSWORD` | Contraseña inicial del administrador demo al crear ese usuario. |
 
 Obtén las conexiones pooled y direct desde Neon. No uses las credenciales del almacenamiento S3 como URL de PostgreSQL. No compartas ni registres `server\.env`.
@@ -81,7 +83,9 @@ El servidor usa `http://localhost:3000`; el cliente muestra en la terminal la UR
 
 ## Inicio de sesión y seguridad
 
-El inicio de sesión se realiza en `POST /api/auth/login` con `username`, `password` y, opcionalmente, `empresaId`. La respuesta exitosa contiene el token de sesión. Las rutas protegidas requieren `Authorization: Bearer <token>` y `x-empresa-id` con la empresa asociada a esa sesión. La aplicación cliente los envía desde la sesión autenticada.
+El inicio de sesión se realiza en `POST /api/auth/login` con `username`, `password` y la empresa (`empresa` con el RIF o `empresaId` con su UUID). La empresa es obligatoria porque el nombre de usuario solo es único dentro de cada empresa. Si hay más de una coincidencia para la empresa indicada, el servidor responde `409` con código `EMPRESA_REQUERIDA`. La respuesta exitosa contiene el token de sesión. Las rutas protegidas requieren `Authorization: Bearer <token>` y `x-empresa-id` con la empresa asociada a esa sesión. La aplicación cliente los envía desde la sesión autenticada.
+
+Un usuario bloqueado (por intentos fallidos o por un administrador) no puede usar un token vigente ni renovar su sesión. Al vencer el bloqueo de 15 minutos el contador de intentos fallidos se reinicia.
 
 No uses valores de ejemplo como secretos. Si se rota `AUTH_SECRET`, los tokens emitidos con el secreto anterior dejan de ser válidos y los usuarios tendrán que iniciar sesión de nuevo.
 
@@ -101,9 +105,11 @@ Para validar en una base compartida o productiva, usa datos demo autorizados. No
 Desde `nomina\server`:
 
 ```powershell
-node --test src/calculos/nomina.test.js
+corepack pnpm run test
 node --check src/server.js
 ```
+
+`pnpm run test` ejecuta con el runner de Node las pruebas de cálculo de nómina, del control de intentos/bloqueo (A3) y de los validadores de sesión.
 
 Desde `nomina\client`:
 

@@ -28,6 +28,8 @@ export function useSeguridad() {
   const crearUsuario = useCallback((datos) => ejecutar(() => api.post('/seguridad/usuarios', datos)), [ejecutar]);
   const actualizarUsuario = useCallback((id, datos) => ejecutar(() => api.patch(`/seguridad/usuarios/${id}`, datos)), [ejecutar]);
   const cambiarEstadoUsuario = useCallback((id, activo) => ejecutar(() => api.patch(`/seguridad/usuarios/${id}/estado`, { activo })), [ejecutar]);
+  const restablecerClaveUsuario = useCallback((id) => ejecutar(() => api.post(`/seguridad/usuarios/${id}/restablecer-clave`, {})), [ejecutar]);
+  const cambiarBloqueoUsuario = useCallback((id, bloqueado) => ejecutar(() => api.post(`/seguridad/usuarios/${id}/bloqueo`, { bloqueado })), [ejecutar]);
 
   const cargarPerfiles = useCallback(async () => {
     const data = await ejecutar(() => api.get('/seguridad/perfiles'));
@@ -60,6 +62,8 @@ export function useSeguridad() {
     crearUsuario,
     actualizarUsuario,
     cambiarEstadoUsuario,
+    restablecerClaveUsuario,
+    cambiarBloqueoUsuario,
     cargarPerfiles,
     crearPerfil,
     actualizarPerfil,

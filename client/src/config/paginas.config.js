@@ -1,6 +1,8 @@
 import { PermisosPage } from '../pages/auth-rbac/PermisosPage.jsx';
 import { PerfilesPage } from '../pages/auth-rbac/PerfilesPage.jsx';
 import { UsuariosPage } from '../pages/auth-rbac/UsuariosPage.jsx';
+import { CambiarClavePage } from '../pages/auth-rbac/CambiarClavePage.jsx';
+import { MiPerfilPage } from '../pages/auth-rbac/MiPerfilPage.jsx';
 import { BancosPage } from '../pages/catalogos-tenant/BancosPage.jsx';
 import { CuentasBancariasPage } from '../pages/catalogos-tenant/CuentasBancariasPage.jsx';
 import { EmpresasPage } from '../pages/catalogos-tenant/EmpresasPage.jsx';
@@ -22,6 +24,8 @@ import { AccesoDenegadoPage } from '../pages/system/AccesoDenegadoPage.jsx';
 export const REGISTRO_PAGINAS = {
   '/inicio|': DashboardPage,
   '/acceso-denegado|': AccesoDenegadoPage,
+  '/cambiar-clave|': CambiarClavePage,
+  '/mi-perfil|': MiPerfilPage,
   '/catalogos|empresas': EmpresasPage,
   '/catalogos|bancos': BancosPage,
   '/catalogos|cuentas-bancarias': CuentasBancariasPage,
