@@ -89,6 +89,16 @@ Un usuario bloqueado (por intentos fallidos o por un administrador) no puede usa
 
 No uses valores de ejemplo como secretos. Si se rota `AUTH_SECRET`, los tokens emitidos con el secreto anterior dejan de ser válidos y los usuarios tendrán que iniciar sesión de nuevo.
 
+## Permisos por rol en el servidor
+
+Las rutas de los módulos requieren permisos por método y perfil; no basta con que una opción aparezca en el menú. El seed idempotente `pnpm --dir server run db:seed:seguridad` crea el catálogo de subsistemas, opciones, clases y métodos, los perfiles `RRHH`, `CONTADOR` y `USUARIO`, sus permisos iniciales y los usuarios demo. El perfil `ADMIN` actúa como Superusuario. Las reglas iniciales siguen la matriz propuesta en `Tareas_Equipo_Sistema_Nomina.txt` y se pueden editar desde el endpoint de permisos de perfil.
+
+Antes de ejecutar el seed, configura `SEED_RRHH_PASSWORD`, `SEED_CONTADOR_PASSWORD` y `SEED_USUARIO_PASSWORD` en `server/.env`. No guardes sus valores en el repositorio. Secuencia inicial sugerida: `pnpm --dir server run db:seed`, `pnpm --dir server run db:seed:nomina`, `node server/scripts/seed-demo.js` y `pnpm --dir server run db:seed:seguridad`.
+
+El inicio de sesión devuelve `metodos` además de `opciones`. El mapa de autorizaciones se carga al arrancar el servidor y se recarga al guardar permisos de un perfil. Los endpoints de `/api/mis/...` siempre filtran por la persona asociada al token. Los rechazos 403 se registran en la consola sin incluir tokens ni contraseñas.
+
+`pnpm --dir server test` ejecuta las pruebas del mapa y la matriz de permisos, verifica la cobertura de todas las rutas registradas e incluye casos de sesión sin token, expirada, usuario inactivo y usuario bloqueado.
+
 ## Flujo de nómina
 
 1. Verifica que la empresa tenga personas con contratos vigentes, salarios y los conceptos aplicables.

@@ -27,7 +27,7 @@ function empresaSesion(req) {
 }
 
 function usuarioSesion(req) {
-  return req.headers['x-usuario-id'] || req.usuario?.id || null;
+  return req.usuario?.id ?? null;
 }
 
 function requerirEmpresaSesion(req, res) {

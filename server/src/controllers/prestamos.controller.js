@@ -7,6 +7,7 @@ import {
 } from '../validators/prestamos.validator.js';
 import {
   actualizarCuota,
+  aprobarPrestamo,
   anularPrestamo,
   crearPrestamo,
   listarCuotas,
@@ -94,6 +95,17 @@ export async function patchPrestamo(req, res, next) {
 
     const data = await anularPrestamo(req.params.id, empresaId);
     res.json({ ok: true, message: 'Préstamo anulado.', data });
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function patchAprobarPrestamo(req, res, next) {
+  try {
+    const empresaId = requerirEmpresaSesion(req, res);
+    if (!empresaId) return;
+    const data = await aprobarPrestamo(req.params.id, empresaId);
+    res.json({ ok: true, message: 'Préstamo aprobado.', data });
   } catch (err) {
     next(err);
   }

@@ -40,7 +40,7 @@ function requerirEmpresaSesion(req, res) {
 }
 
 function usuarioSesion(req) {
-  return req.headers['x-usuario-id'] || req.usuario?.id || null;
+  return req.usuario?.id ?? null;
 }
 
 function bad(res, validacion) {

@@ -207,7 +207,14 @@ export async function actualizarNovedad(id, datos, { empresaId }) {
 
 export async function cambiarEstadoNovedad(id, estado, { empresaId, usuarioId }) {
   await withTransaction(async (client) => {
-    await obtenerNovedadBase(client, id, empresaId);
+    const actual = await obtenerNovedadBase(client, id, empresaId);
+    if (
+      ['APROBADA', 'RECHAZADA'].includes(estado) &&
+      actual.registrado_por &&
+      String(actual.registrado_por) === String(usuarioId)
+    ) {
+      throw fallar(409, 'Quien registra una novedad no puede aprobarla ni rechazarla.');
+    }
     await client.query(
        `UPDATE novedad
         SET estado = $3::estado_novedad,
@@ -357,7 +364,14 @@ export async function actualizarRegistroHoras(id, datos, { empresaId }) {
 
 export async function cambiarEstadoRegistroHoras(id, estado, { empresaId, usuarioId }) {
   await withTransaction(async (client) => {
-    await obtenerRegistroHorasBase(client, id, empresaId);
+    const actual = await obtenerRegistroHorasBase(client, id, empresaId);
+    if (
+      ['APROBADO', 'RECHAZADO'].includes(estado) &&
+      actual.registrado_por &&
+      String(actual.registrado_por) === String(usuarioId)
+    ) {
+      throw fallar(409, 'Quien registra las horas no puede aprobarlas ni rechazarlas.');
+    }
     await client.query(
        `UPDATE registro_horas
         SET estado = $3::estado_registro_horas,

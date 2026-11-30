@@ -162,8 +162,14 @@ async function aplicarPrincipalUnica(db, personaId, cuentaId, esPrincipal, activ
   }
 }
 
-export async function listarCuentasBancarias(empresaId) {
+export async function listarCuentasBancarias(empresaId, personaId = null) {
   if (!empresaId) throw errorNegocio(400, 'Debes indicar la empresa de la sesión (x-empresa-id).');
+  const valores = [empresaId];
+  let condicionPersona = '';
+  if (personaId) {
+    valores.push(personaId);
+    condicionPersona = ` AND cb.persona_id = $${valores.length}`;
+  }
   const res = await pool.query(
     `SELECT cb.id, cb.persona_id, cb.banco_id, cb.tipo_cuenta, cb.nro_cuenta,
             cb.es_principal, cb.activa,
@@ -173,15 +179,21 @@ export async function listarCuentasBancarias(empresaId) {
      FROM cuenta_bancaria cb
      INNER JOIN banco b ON b.id = cb.banco_id
      INNER JOIN persona p ON p.id = cb.persona_id
-     WHERE p.empresa_id = $1
+     WHERE p.empresa_id = $1${condicionPersona}
      ORDER BY cb.activa DESC, b.nombre ASC, cb.nro_cuenta ASC`,
-    [empresaId]
+    valores
   );
   return res.rows;
 }
 
-export async function obtenerCuentaBancaria(id, empresaId) {
+export async function obtenerCuentaBancaria(id, empresaId, personaId = null) {
   if (!empresaId) throw errorNegocio(400, 'Debes indicar la empresa de la sesión (x-empresa-id).');
+  const valores = [id, empresaId];
+  let condicionPersona = '';
+  if (personaId) {
+    valores.push(personaId);
+    condicionPersona = ` AND cb.persona_id = $${valores.length}`;
+  }
   const res = await pool.query(
     `SELECT cb.id, cb.persona_id, cb.banco_id, cb.tipo_cuenta, cb.nro_cuenta,
             cb.es_principal, cb.activa,
@@ -191,8 +203,8 @@ export async function obtenerCuentaBancaria(id, empresaId) {
      FROM cuenta_bancaria cb
      INNER JOIN banco b ON b.id = cb.banco_id
      INNER JOIN persona p ON p.id = cb.persona_id
-     WHERE cb.id = $1 AND p.empresa_id = $2`,
-    [id, empresaId]
+     WHERE cb.id = $1 AND p.empresa_id = $2${condicionPersona}`,
+    valores
   );
   return res.rows[0] || null;
 }

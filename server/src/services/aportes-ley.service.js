@@ -215,6 +215,10 @@ export async function listarAfiliaciones(empresaId, filtros = {}) {
     valores.push(filtros.tipoAporteId);
     condiciones.push(`a.tipo_aporte_id = $${valores.length}`);
   }
+  if (filtros.personaId) {
+    valores.push(filtros.personaId);
+    condiciones.push(`c.persona_id = $${valores.length}`);
+  }
 
   const res = await pool.query(
     `${SELECT_AFILIACION} WHERE ${condiciones.join(' AND ')} ORDER BY a.fecha_afiliacion DESC, a.id DESC`,
@@ -223,10 +227,16 @@ export async function listarAfiliaciones(empresaId, filtros = {}) {
   return res.rows;
 }
 
-export async function obtenerAfiliacion(id, empresaId) {
+export async function obtenerAfiliacion(id, empresaId, personaId = null) {
+  const valores = [id, empresaId];
+  let condicionPersona = '';
+  if (personaId) {
+    valores.push(personaId);
+    condicionPersona = ` AND c.persona_id = $${valores.length}`;
+  }
   const res = await pool.query(
-    `${SELECT_AFILIACION} WHERE a.id = $1 AND c.empresa_id = $2`,
-    [id, empresaId]
+    `${SELECT_AFILIACION} WHERE a.id = $1 AND c.empresa_id = $2${condicionPersona}`,
+    valores
   );
   return res.rows[0] ?? null;
 }

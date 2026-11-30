@@ -49,6 +49,20 @@ export async function obtenerContrato(id, empresaId) {
   return { ...mapContrato(res.rows[0]), historial_salarios: historial.rows };
 }
 
+export async function obtenerContratoPropio(personaId, empresaId) {
+  if (!personaId) throw errorNegocio(404, 'El usuario no tiene una persona vinculada.');
+  const res = await pool.query(
+    `SELECT id
+     FROM contrato
+     WHERE persona_id = $1 AND empresa_id = $2
+     ORDER BY (estado = 'VIGENTE') DESC, fecha_inicio DESC
+     LIMIT 1`,
+    [personaId, empresaId]
+  );
+  if (!res.rows[0]) return null;
+  return obtenerContrato(res.rows[0].id, empresaId);
+}
+
 async function asegurarRefs(db, empresaId, personaId, cargoId) {
   const p = await db.query(`SELECT id FROM persona WHERE id=$1 AND empresa_id=$2`, [personaId, empresaId]);
   if (!p.rows[0]) throw errorNegocio(400, 'La persona indicada no existe en la empresa de la sesión.');

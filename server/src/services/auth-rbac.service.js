@@ -15,7 +15,7 @@ function fallar(status, mensaje) {
   return error;
 }
 
-function armarSesion(user, perfiles, opciones) {
+function armarSesion(user, perfiles, opciones, metodos = []) {
   const token = crearTokenSesion({
     usuarioId: user.usuario_id,
     empresaId: user.empresa_id,
@@ -40,6 +40,7 @@ function armarSesion(user, perfiles, opciones) {
     },
     perfiles,
     opciones,
+    metodos,
     token,
     expiresIn: duracionTokenSesion(),
     expiresAt: Date.now() + duracionTokenSesion() * 1000,
@@ -72,17 +73,20 @@ async function cargarUsuarioSesion(usuarioId, cliente = pool) {
   return res.rows[0] || null;
 }
 
-async function cargarPerfilesOpciones(cliente, usuarioId) {
+async function cargarPerfilesOpciones(cliente, usuarioId, empresaId) {
   const perfilesRes = await cliente.query(
     `SELECT pf.id, pf.nombre_perfil, pf.descripcion
      FROM usuario_perfil up
      INNER JOIN perfil pf ON pf.id = up.perfil_id
-     WHERE up.usuario_id = $1 AND pf.activo = TRUE`,
-    [usuarioId]
+     WHERE up.usuario_id = $1
+       AND pf.activo = TRUE
+       AND (pf.empresa_id = $2 OR pf.empresa_id IS NULL)`,
+    [usuarioId, empresaId]
   );
   const perfilIds = perfilesRes.rows.map((row) => row.id);
 
   let opciones = [];
+  let metodos = [];
   if (perfilIds.length > 0) {
     const opcionesRes = await cliente.query(
       `SELECT DISTINCT
@@ -102,9 +106,24 @@ async function cargarPerfilesOpciones(cliente, usuarioId) {
       [perfilIds]
     );
     opciones = opcionesRes.rows;
+
+    const metodosRes = await cliente.query(
+      `SELECT DISTINCT
+         s.nombre AS subsistema,
+         c.nombre AS clase,
+         m.nombre AS metodo
+       FROM permiso_metodo pm
+       INNER JOIN metodo m ON m.id = pm.metodo_id AND m.activo = TRUE
+       INNER JOIN clase c ON c.id = m.clase_id AND c.activo = TRUE
+       INNER JOIN subsistema s ON s.id = c.subsistema_id AND s.activo = TRUE
+       WHERE pm.perfil_id = ANY($1::int[])
+       ORDER BY s.nombre, c.nombre, m.nombre`,
+      [perfilIds]
+    );
+    metodos = metodosRes.rows;
   }
 
-  return { perfiles: perfilesRes.rows, opciones };
+  return { perfiles: perfilesRes.rows, opciones, metodos };
 }
 
 export async function autenticarUsuario({
@@ -239,7 +258,7 @@ export async function autenticarUsuario({
       [user.usuario_id]
     );
 
-    const { perfiles, opciones } = await cargarAutorizacion(
+    const { perfiles, opciones, metodos } = await cargarAutorizacion(
       client,
       user.usuario_id
     );
@@ -254,7 +273,7 @@ export async function autenticarUsuario({
       ok: true,
       status: 200,
       message: 'Autenticación exitosa.',
-      sesion: crearSesion(user, perfiles, opciones),
+      sesion: crearSesion(user, perfiles, opciones, metodos),
       refresh,
     };
   } finally {
@@ -305,16 +324,17 @@ export async function renovarSesion(token, meta = {}) {
     };
   }
 
-  const { perfiles, opciones } = await cargarPerfilesOpciones(
+  const { perfiles, opciones, metodos } = await cargarPerfilesOpciones(
     pool,
-    usuario.usuario_id
+    usuario.usuario_id,
+    usuario.empresa_id
   );
 
   return {
     ok: true,
     status: 200,
     message: 'Sesión renovada.',
-    sesion: armarSesion(usuario, perfiles, opciones),
+    sesion: armarSesion(usuario, perfiles, opciones, metodos),
     refresh: { token: rotacion.token, expiraEn: rotacion.expiraEn },
   };
 }
@@ -364,7 +384,11 @@ export async function cambiarClaveUsuario(usuarioId, { actual, nueva }, meta = {
   await revocarSesionesUsuario(usuarioId);
 
   const usuario = await cargarUsuarioSesion(usuarioId);
-  const { perfiles, opciones } = await cargarPerfilesOpciones(pool, usuarioId);
+  const { perfiles, opciones, metodos } = await cargarPerfilesOpciones(
+    pool,
+    usuarioId,
+    usuario.empresa_id
+  );
   const refresh = await emitirRefreshToken({
     usuarioId,
     ip: meta.ip ?? null,
@@ -373,7 +397,7 @@ export async function cambiarClaveUsuario(usuarioId, { actual, nueva }, meta = {
 
   return {
     ok: true,
-    sesion: armarSesion(usuario, perfiles, opciones),
+    sesion: armarSesion(usuario, perfiles, opciones, metodos),
     refresh,
   };
 }

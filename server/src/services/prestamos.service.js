@@ -35,6 +35,7 @@ const SELECT_CUOTA = `
          ) AS periodo
   FROM cuota_prestamo cp
   INNER JOIN prestamo pr ON pr.id = cp.prestamo_id
+  INNER JOIN contrato c ON c.id = pr.contrato_id
   LEFT JOIN periodo_nomina pn ON pn.id = cp.periodo_id
 `;
 
@@ -100,6 +101,10 @@ export async function listarPrestamos(empresaId, filtros = {}) {
     valores.push(filtros.estado);
     condiciones.push(`pr.estado = $${valores.length}`);
   }
+  if (filtros.personaId) {
+    valores.push(filtros.personaId);
+    condiciones.push(`c.persona_id = $${valores.length}`);
+  }
 
   const res = await pool.query(
     `${SELECT_PRESTAMO} WHERE ${condiciones.join(' AND ')} ORDER BY pr.created_at DESC, pr.fecha_aprobacion DESC`,
@@ -108,10 +113,16 @@ export async function listarPrestamos(empresaId, filtros = {}) {
   return res.rows;
 }
 
-export async function obtenerPrestamo(id, empresaId) {
+export async function obtenerPrestamo(id, empresaId, personaId = null) {
+  const valores = [id, empresaId];
+  let condicionPersona = '';
+  if (personaId) {
+    valores.push(personaId);
+    condicionPersona = ` AND c.persona_id = $${valores.length}`;
+  }
   const res = await pool.query(
-    `${SELECT_PRESTAMO} WHERE pr.id = $1 AND pr.empresa_id = $2`,
-    [id, empresaId]
+    `${SELECT_PRESTAMO} WHERE pr.id = $1 AND pr.empresa_id = $2${condicionPersona}`,
+    valores
   );
   return res.rows[0] ?? null;
 }
@@ -178,6 +189,22 @@ export async function anularPrestamo(id, empresaId) {
   return obtenerPrestamo(id, empresaId);
 }
 
+export async function aprobarPrestamo(id, empresaId) {
+  await withTransaction(async (client) => {
+    const prestamo = await obtenerPrestamoBase(client, id, empresaId);
+    if (prestamo.estado !== 'SOLICITADO') {
+      throw fallar(409, 'Solo se pueden aprobar préstamos solicitados.');
+    }
+    await client.query(
+      `UPDATE prestamo
+       SET estado = 'ACTIVO'
+       WHERE id = $1 AND empresa_id = $2`,
+      [id, empresaId]
+    );
+  });
+  return obtenerPrestamo(id, empresaId);
+}
+
 export async function listarCuotas(prestamoId, empresaId, filtros = {}) {
   const condiciones = ['pr.id = $1', 'pr.empresa_id = $2'];
   const valores = [prestamoId, empresaId];
@@ -185,6 +212,10 @@ export async function listarCuotas(prestamoId, empresaId, filtros = {}) {
   if (filtros.estado) {
     valores.push(filtros.estado);
     condiciones.push(`cp.estado = $${valores.length}`);
+  }
+  if (filtros.personaId) {
+    valores.push(filtros.personaId);
+    condiciones.push(`c.persona_id = $${valores.length}`);
   }
 
   const res = await pool.query(
@@ -194,10 +225,16 @@ export async function listarCuotas(prestamoId, empresaId, filtros = {}) {
   return res.rows;
 }
 
-export async function obtenerCuota(id, empresaId) {
+export async function obtenerCuota(id, empresaId, personaId = null) {
+  const valores = [id, empresaId];
+  let condicionPersona = '';
+  if (personaId) {
+    valores.push(personaId);
+    condicionPersona = ` AND c.persona_id = $${valores.length}`;
+  }
   const res = await pool.query(
-    `${SELECT_CUOTA} WHERE cp.id = $1 AND pr.empresa_id = $2`,
-    [id, empresaId]
+    `${SELECT_CUOTA} WHERE cp.id = $1 AND pr.empresa_id = $2${condicionPersona}`,
+    valores
   );
   return res.rows[0] ?? null;
 }

@@ -470,6 +470,10 @@ export async function listarRecibos(empresaId, filtros = {}) {
     valores.push(filtros.estado);
     condiciones.push(`rp.estado = $${valores.length}::estado_recibo`);
   }
+  if (filtros.personaId) {
+    valores.push(filtros.personaId);
+    condiciones.push(`c.persona_id = $${valores.length}`);
+  }
 
   const res = await pool.query(
     `SELECT rp.*,
@@ -514,9 +518,15 @@ export async function listarRecibos(empresaId, filtros = {}) {
   }));
 }
 
-export async function obtenerRecibo(reciboId, empresaId) {
+export async function obtenerRecibo(reciboId, empresaId, personaId = null) {
   if (!empresaId) throw fallar(400, 'Debes indicar la empresa de la sesión (x-empresa-id).');
 
+  const valores = [reciboId, empresaId];
+  let condicionPersona = '';
+  if (personaId) {
+    valores.push(personaId);
+    condicionPersona = ` AND c.persona_id = $${valores.length}`;
+  }
   const res = await pool.query(
     `SELECT rp.*,
             c.persona_id, c.cargo_id,
@@ -530,8 +540,8 @@ export async function obtenerRecibo(reciboId, empresaId) {
      INNER JOIN persona p ON p.id = c.persona_id
      LEFT JOIN cargo cg ON cg.id = c.cargo_id
      INNER JOIN periodo_nomina pn ON pn.id = rp.periodo_id
-     WHERE rp.id = $1 AND rp.empresa_id = $2`,
-    [reciboId, empresaId]
+     WHERE rp.id = $1 AND rp.empresa_id = $2${condicionPersona}`,
+    valores
   );
   if (!res.rows[0]) throw fallar(404, 'El recibo no fue encontrado.');
 

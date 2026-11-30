@@ -2,6 +2,7 @@
 import crypto from 'node:crypto';
 import { pool, withTransaction } from '../config/db.js';
 import { revocarSesionesUsuario } from './refresh-token.service.js';
+import { recargarMapaPermisosMetodos } from '../middlewares/metodo-permission.middleware.js';
 
 function fallar(status, mensaje) { const error = new Error(mensaje); error.status = status; return error; }
 function texto(valor, longitud = 200) { if (valor == null) return null; return String(valor).trim().slice(0, longitud) || null; }
@@ -288,11 +289,18 @@ export async function listarOpcionesSeguridad() {
 export async function listarPermisosPerfil(perfilId, empresaId) {
   const perfil = await pool.query('SELECT id,nombre_perfil FROM perfil WHERE id=$1 AND empresa_id=$2', [perfilId, empresaId]);
   if (!perfil.rows[0]) throw fallar(404, 'El perfil no fue encontrado.');
-  const res = await pool.query(`SELECT o.id FROM permiso_opcion po INNER JOIN opcion o ON o.id=po.opcion_id WHERE po.perfil_id=$1 AND o.activo=TRUE`, [perfilId]);
-  return { perfil: perfil.rows[0], opcion_ids: res.rows.map((row) => Number(row.id)) };
+  const [opciones, metodos] = await Promise.all([
+    pool.query(`SELECT o.id FROM permiso_opcion po INNER JOIN opcion o ON o.id=po.opcion_id WHERE po.perfil_id=$1 AND o.activo=TRUE`, [perfilId]),
+    pool.query('SELECT m.id FROM permiso_metodo pm INNER JOIN metodo m ON m.id=pm.metodo_id WHERE pm.perfil_id=$1 AND m.activo=TRUE', [perfilId]),
+  ]);
+  return {
+    perfil: perfil.rows[0],
+    opcion_ids: opciones.rows.map((row) => Number(row.id)),
+    metodo_ids: metodos.rows.map((row) => Number(row.id)),
+  };
 }
-export async function guardarPermisosPerfil(perfilId, opcionIds, empresaId, usuarioActualId) {
-  return withTransaction(async (client) => {
+export async function guardarPermisosPerfil(perfilId, opcionIds, empresaId, usuarioActualId, metodoIds = undefined) {
+  const resultado = await withTransaction(async (client) => {
     const perfil = await client.query('SELECT id,nombre_perfil FROM perfil WHERE id=$1 AND empresa_id=$2', [perfilId, empresaId]);
     if (!perfil.rows[0]) throw fallar(404, 'El perfil no fue encontrado.');
     const ids = [...new Set(opcionIds.map(Number).filter(Number.isInteger))];
@@ -306,7 +314,47 @@ export async function guardarPermisosPerfil(perfilId, opcionIds, empresaId, usua
     if (asignado.rows[0]?.existe && !opciones.some((opcion) => opcion.nombre === 'SEGURIDAD')) throw fallar(409, 'No puedes quitarte tus propios permisos de seguridad o administración.');
     await client.query('DELETE FROM permiso_opcion WHERE perfil_id=$1', [perfilId]);
     for (const opcionId of ids) await client.query('INSERT INTO permiso_opcion (perfil_id,opcion_id) VALUES ($1,$2) ON CONFLICT DO NOTHING', [perfilId, opcionId]);
+
+    if (metodoIds !== undefined) {
+      if (!Array.isArray(metodoIds)) {
+        throw fallar(400, 'La lista de métodos debe ser un arreglo.');
+      }
+      const idsNormalizados = metodoIds.map(Number);
+      if (idsNormalizados.some((id) => !Number.isInteger(id) || id < 1)) {
+        throw fallar(400, 'La lista de métodos contiene identificadores inválidos.');
+      }
+      const idsMetodos = [...new Set(idsNormalizados)];
+      if (idsMetodos.length) {
+        const validos = await client.query(
+          `SELECT m.id
+           FROM metodo m
+           INNER JOIN clase c ON c.id = m.clase_id AND c.activo = TRUE
+           INNER JOIN subsistema s ON s.id = c.subsistema_id AND s.activo = TRUE
+           WHERE m.id = ANY($1::int[]) AND m.activo = TRUE`,
+          [idsMetodos]
+        );
+        if (validos.rows.length !== idsMetodos.length) {
+          throw fallar(400, 'Uno o más métodos no existen o están inactivos.');
+        }
+      }
+
+      await client.query('DELETE FROM permiso_metodo WHERE perfil_id=$1', [perfilId]);
+      for (const metodoId of idsMetodos) {
+        await client.query(
+          'INSERT INTO permiso_metodo (perfil_id,metodo_id) VALUES ($1,$2) ON CONFLICT DO NOTHING',
+          [perfilId, metodoId]
+        );
+      }
+    }
+
     const result = await client.query(`SELECT o.id FROM permiso_opcion po INNER JOIN opcion o ON o.id=po.opcion_id WHERE po.perfil_id=$1 AND o.activo=TRUE`, [perfilId]);
-    return { perfil: perfil.rows[0], opcion_ids: result.rows.map((row) => Number(row.id)) };
+    const metodosResult = await client.query('SELECT metodo_id AS id FROM permiso_metodo WHERE perfil_id=$1', [perfilId]);
+    return {
+      perfil: perfil.rows[0],
+      opcion_ids: result.rows.map((row) => Number(row.id)),
+      metodo_ids: metodosResult.rows.map((row) => Number(row.id)),
+    };
   });
+  await recargarMapaPermisosMetodos();
+  return resultado;
 }

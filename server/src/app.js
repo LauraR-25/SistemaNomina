@@ -25,6 +25,24 @@ app.use(
 );
 app.use(express.json());
 app.use(middlewareCookies);
+app.use((req, res, next) => {
+  res.on('finish', () => {
+    if (res.statusCode === 403) {
+      console.warn(
+        'Acceso denegado:',
+        JSON.stringify({
+          usuarioId: req.usuario?.id ?? null,
+          empresaId: req.usuario?.empresa_id ?? null,
+          metodo: req.method,
+          ruta: req.originalUrl?.split('?')[0],
+          codigo: res.locals.codigoDenegacion ?? null,
+          fecha: new Date().toISOString(),
+        })
+      );
+    }
+  });
+  next();
+});
 
 app.get('/health', async (req, res) => {
   try {

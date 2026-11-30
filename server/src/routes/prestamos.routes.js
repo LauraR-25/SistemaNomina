@@ -3,6 +3,7 @@ import {
   getCuotas,
   getPrestamo,
   getPrestamos,
+  patchAprobarPrestamo,
   patchCuota,
   patchPrestamo,
   postPrestamo,
@@ -14,6 +15,7 @@ router.get('/', getPrestamos);
 router.get('/:id', getPrestamo);
 router.post('/', postPrestamo);
 router.patch('/:id', patchPrestamo);
+router.patch('/:id/aprobar', patchAprobarPrestamo);
 router.get('/:id/cuotas', getCuotas);
 router.patch('/cuotas/:id', patchCuota);
 

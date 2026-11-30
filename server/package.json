@@ -8,6 +8,7 @@
     "db:migrate": "node scripts/migrate.js",
     "db:seed": "node scripts/seed.js",
     "db:seed:permisos": "node scripts/seed-permisos.js",
+    "db:seed:seguridad": "node scripts/seed-seguridad.js",
     "db:seed:nomina": "node scripts/seed-nomina-base.js",
     "auth:limpiar-tokens": "node scripts/limpiar-refresh-tokens.js",
     "start": "node src/server.js",

@@ -17,7 +17,7 @@
 } from '../services/seguridad-rbac.service.js';
 
 function empresaSesion(req) { return req.headers['x-empresa-id'] || req.usuario?.empresa_id || null; }
-function usuarioSesion(req) { return req.headers['x-usuario-id'] || req.usuario?.id || null; }
+function usuarioSesion(req) { return req.usuario?.id ?? null; }
 function requerirEmpresa(req, res) { const empresaId = empresaSesion(req); if (!empresaId) { res.status(400).json({ ok:false, message:'Debes indicar la empresa de la sesión (x-empresa-id).' }); return null; } return empresaId; }
 function bad(res, validacion) { return res.status(400).json({ ok:false, message:validacion.errores[0], errores:validacion.errores }); }
 
@@ -35,4 +35,4 @@ export async function deletePerfil(req,res,next) { try { const empresaId=requeri
 
 export async function getOpciones(req,res,next) { try { res.json({ok:true,data:await listarOpcionesSeguridad()}); } catch(err){next(err);} }
 export async function getPermisosPerfil(req,res,next) { try { const empresaId=requerirEmpresa(req,res); if(!empresaId)return; res.json({ok:true,data:await listarPermisosPerfil(req.params.id,empresaId)}); } catch(err){next(err);} }
-export async function putPermisosPerfil(req,res,next) { try { const empresaId=requerirEmpresa(req,res); if(!empresaId)return; const opcionIds=Array.isArray(req.body?.opcion_ids)?req.body.opcion_ids:(Array.isArray(req.body?.opciones)?req.body.opciones:[]); const data=await guardarPermisosPerfil(req.params.id,opcionIds,empresaId,usuarioSesion(req)); res.json({ok:true,message:'Permisos actualizados.',data}); } catch(err){next(err);} }
+export async function putPermisosPerfil(req,res,next) { try { const empresaId=requerirEmpresa(req,res); if(!empresaId)return; const opcionIds=Array.isArray(req.body?.opcion_ids)?req.body.opcion_ids:(Array.isArray(req.body?.opciones)?req.body.opciones:[]); const metodoIds=Array.isArray(req.body?.metodo_ids)?req.body.metodo_ids:undefined; const data=await guardarPermisosPerfil(req.params.id,opcionIds,empresaId,usuarioSesion(req),metodoIds); res.json({ok:true,message:'Permisos actualizados.',data}); } catch(err){next(err);} }
