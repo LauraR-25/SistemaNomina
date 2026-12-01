@@ -12,6 +12,7 @@ import {
   StatCard,
   Toolbar,
 } from '../../components/common/index.js';
+import { useAccionesPermitidas } from '../../hooks/auth-rbac/useAccionesPermitidas.js';
 import { useAuth } from '../../hooks/auth-rbac/useAuth.js';
 import { useHoras } from '../../hooks/conceptos-novedades-ley/useHoras.js';
 import { usePeriodos } from '../../hooks/nomina-recibos/usePeriodos.js';
@@ -29,6 +30,12 @@ const FILTROS_ESTADO = [
 ];
 
 export function RegistroHorasPage({ onNavegar }) {
+  const {
+    crear: puedeCrear,
+    editar: puedeEditar,
+    eliminar: puedeEliminar,
+    aprobar: puedeAprobar,
+  } = useAccionesPermitidas('conceptos-horas');
   const { notificar } = useNotificacion();
   const { empresa } = useAuth();
   const {
@@ -174,11 +181,11 @@ export function RegistroHorasPage({ onNavegar }) {
           { label: 'Registro de horas' },
         ]}
         badge={{ etiqueta: 'Base de datos', variante: 'success' }}
-        actions={
+        actions={puedeCrear ? (
           <Button iconLeft="plus" onClick={abrirNuevo}>
             Registrar horas
           </Button>
-        }
+        ) : undefined}
       />
 
       <div className={styles.totales}>
@@ -237,10 +244,14 @@ export function RegistroHorasPage({ onNavegar }) {
           loading={loading}
           error={error}
           onRetry={cargarHoras}
-          onEditar={abrirEditar}
-          onEliminar={setConfirmacion}
-          onAprobar={(registro) => cambiarEstado(registro, 'APROBADO')}
-          onRechazar={(registro) => cambiarEstado(registro, 'RECHAZADO')}
+          onEditar={puedeEditar ? abrirEditar : undefined}
+          onEliminar={puedeEliminar ? setConfirmacion : undefined}
+          onAprobar={puedeAprobar
+            ? (registro) => cambiarEstado(registro, 'APROBADO')
+            : undefined}
+          onRechazar={puedeAprobar
+            ? (registro) => cambiarEstado(registro, 'RECHAZADO')
+            : undefined}
           orden={{ key: tabla.orden.campo, dir: tabla.orden.direccion }}
           onSort={({ key }) => tabla.cambiarOrden(key)}
         />
@@ -275,7 +286,7 @@ export function RegistroHorasPage({ onNavegar }) {
       </Modal>
 
       <ConfirmDialog
-        abierto={Boolean(confirmacion)}
+        abierto={puedeEliminar && Boolean(confirmacion)}
         titulo="¿Eliminar registro de horas?"
         mensaje="El registro se eliminará de la base de datos."
         textoConfirmar="Eliminar"

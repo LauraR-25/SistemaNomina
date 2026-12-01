@@ -3,6 +3,7 @@ import { TablaPrenomina } from '../../components/nomina-recibos/TablaPrenomina/i
 import { ResumenPrenomina } from '../../components/nomina-recibos/ResumenPrenomina/index.js';
 import { etiquetaPeriodo, monedaDe } from '../../components/nomina-recibos/nominaRecibos.helpers.js';
 import { Button, ConfirmDialog, EmptyState, PageHeader, Pagination, SearchInput, Select, Toolbar } from '../../components/common/index.js';
+import { useAccionesPermitidas } from '../../hooks/auth-rbac/useAccionesPermitidas.js';
 import { useAuth } from '../../hooks/auth-rbac/useAuth.js';
 import { usePeriodos } from '../../hooks/nomina-recibos/usePeriodos.js';
 import { usePrenomina } from '../../hooks/nomina-recibos/usePrenomina.js';
@@ -11,6 +12,13 @@ import { useTablaControles } from '../../hooks/ui/useTablaControles.js';
 import styles from './PrenominaPage.module.css';
 
 export function PrenominaPage({ onNavegar }) {
+  const {
+    calcular: puedeCalcularPermiso,
+    recalcular: puedeRecalcularPermiso,
+    aprobar: puedeAprobarPermiso,
+    eliminar: puedeDescartarPermiso,
+    procesar: puedeProcesarPermiso,
+  } = useAccionesPermitidas('nomina-prenomina');
   const { notificar } = useNotificacion();
   const { empresa } = useAuth();
   const { periodos, cargarPeriodos } = usePeriodos(empresa?.id);
@@ -53,15 +61,19 @@ export function PrenominaPage({ onNavegar }) {
     label: etiquetaPeriodo(periodo),
   }));
   const estadoEjecucion = ejecucion?.estado ?? null;
-  const puedeCalcular = Boolean(periodoActivo)
+  const puedeCalcular = puedeCalcularPermiso && Boolean(periodoActivo)
     && ['BORRADOR', 'PRENOMINA'].includes(periodoActivo.estado)
     && (!ejecucion || estadoEjecucion === 'DESCARTADA');
-  const puedeRecalcular = Boolean(periodoActivo)
+  const puedeRecalcular = puedeRecalcularPermiso && Boolean(periodoActivo)
     && estadoEjecucion === 'CALCULADA'
     && ['BORRADOR', 'PRENOMINA'].includes(periodoActivo.estado);
-  const puedeAprobar = puedeRecalcular;
-  const puedeDescartar = estadoEjecucion === 'CALCULADA';
-  const puedeProcesar = estadoEjecucion === 'APROBADA' && periodoActivo?.estado === 'PRENOMINA';
+  const puedeAprobar = puedeAprobarPermiso && Boolean(periodoActivo)
+    && estadoEjecucion === 'CALCULADA'
+    && ['BORRADOR', 'PRENOMINA'].includes(periodoActivo.estado);
+  const puedeDescartar = puedeDescartarPermiso && estadoEjecucion === 'CALCULADA';
+  const puedeProcesar = puedeProcesarPermiso
+    && estadoEjecucion === 'APROBADA'
+    && periodoActivo?.estado === 'PRENOMINA';
 
   function cambiarPeriodo(id) {
     setPeriodoId(id);

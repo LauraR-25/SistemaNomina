@@ -7,6 +7,7 @@
   crearUsuario,
   eliminarPerfil,
   guardarPermisosPerfil,
+  listarMetodosSeguridad,
   listarOpcionesSeguridad,
   listarPerfiles,
   listarPermisosPerfil,
@@ -15,6 +16,11 @@
   validarPerfil,
   validarUsuario,
 } from '../services/seguridad-rbac.service.js';
+import {
+  aprobarSolicitudCuenta,
+  listarSolicitudesCuenta,
+  rechazarSolicitudCuenta,
+} from '../services/account-access.service.js';
 
 function empresaSesion(req) { return req.headers['x-empresa-id'] || req.usuario?.empresa_id || null; }
 function usuarioSesion(req) { return req.usuario?.id ?? null; }
@@ -34,5 +40,47 @@ export async function patchPerfil(req,res,next) { const v=validarPerfil(req.body
 export async function deletePerfil(req,res,next) { try { const empresaId=requerirEmpresa(req,res); if(!empresaId)return; const data=await eliminarPerfil(req.params.id,empresaId,usuarioSesion(req)); res.json({ok:true,message:'Perfil eliminado.',data}); } catch(err){next(err);} }
 
 export async function getOpciones(req,res,next) { try { res.json({ok:true,data:await listarOpcionesSeguridad()}); } catch(err){next(err);} }
+export async function getMetodos(req,res,next) { try { res.json({ok:true,data:await listarMetodosSeguridad()}); } catch(err){next(err);} }
 export async function getPermisosPerfil(req,res,next) { try { const empresaId=requerirEmpresa(req,res); if(!empresaId)return; res.json({ok:true,data:await listarPermisosPerfil(req.params.id,empresaId)}); } catch(err){next(err);} }
 export async function putPermisosPerfil(req,res,next) { try { const empresaId=requerirEmpresa(req,res); if(!empresaId)return; const opcionIds=Array.isArray(req.body?.opcion_ids)?req.body.opcion_ids:(Array.isArray(req.body?.opciones)?req.body.opciones:[]); const metodoIds=Array.isArray(req.body?.metodo_ids)?req.body.metodo_ids:undefined; const data=await guardarPermisosPerfil(req.params.id,opcionIds,empresaId,usuarioSesion(req),metodoIds); res.json({ok:true,message:'Permisos actualizados.',data}); } catch(err){next(err);} }
+
+export async function getSolicitudesCuenta(req, res, next) {
+  try {
+    const empresaId = requerirEmpresa(req, res);
+    if (!empresaId) return;
+    const data = await listarSolicitudesCuenta(empresaId);
+    return res.json({ ok: true, data });
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function patchAprobarSolicitudCuenta(req, res, next) {
+  try {
+    const empresaId = requerirEmpresa(req, res);
+    if (!empresaId) return;
+    const data = await aprobarSolicitudCuenta(
+      req.params.id,
+      empresaId,
+      usuarioSesion(req)
+    );
+    return res.json({ ok: true, message: 'Solicitud aprobada y usuario creado.', data });
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function patchRechazarSolicitudCuenta(req, res, next) {
+  try {
+    const empresaId = requerirEmpresa(req, res);
+    if (!empresaId) return;
+    const data = await rechazarSolicitudCuenta(
+      req.params.id,
+      empresaId,
+      usuarioSesion(req)
+    );
+    return res.json({ ok: true, message: 'Solicitud rechazada.', data });
+  } catch (err) {
+    next(err);
+  }
+}

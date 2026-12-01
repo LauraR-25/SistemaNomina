@@ -72,7 +72,7 @@ export function TablaCuotas({
       onRetry={onRetry}
       sort={orden}
       onSort={onSort}
-      rowActions={(fila) =>
+      rowActions={onEditar || onDescontar || onCondonar ? (fila) =>
         [
           fila.estado === 'PENDIENTE' &&
             onDescontar && {
@@ -95,7 +95,7 @@ export function TablaCuotas({
             onClick: () => onEditar(fila),
           },
         ].filter(Boolean)
-      }
+      : undefined}
       emptyTitle="Sin cuotas registradas"
       emptyMessage="Este préstamo aún no tiene cuotas generadas."
       ariaLabel="Listado de cuotas del préstamo"

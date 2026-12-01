@@ -11,6 +11,7 @@ import {
   Select,
   Toolbar,
 } from '../../components/common/index.js';
+import { useAccionesPermitidas } from '../../hooks/auth-rbac/useAccionesPermitidas.js';
 import { useAuth } from '../../hooks/auth-rbac/useAuth.js';
 import { useConceptos } from '../../hooks/conceptos-novedades-ley/useConceptos.js';
 import { useNovedades } from '../../hooks/conceptos-novedades-ley/useNovedades.js';
@@ -28,6 +29,12 @@ const FILTROS_ESTADO = [
 ];
 
 export function NovedadesPage({ onNavegar }) {
+  const {
+    crear: puedeCrear,
+    editar: puedeEditar,
+    eliminar: puedeEliminar,
+    aprobar: puedeAprobar,
+  } = useAccionesPermitidas('conceptos-novedades');
   const { notificar } = useNotificacion();
   const { empresa } = useAuth();
   const {
@@ -152,9 +159,11 @@ export function NovedadesPage({ onNavegar }) {
         ]}
         badge={{ etiqueta: 'Base de datos', variante: 'success' }}
         actions={
-          <Button iconLeft="plus" onClick={abrirNuevo}>
-            Nueva novedad
-          </Button>
+          puedeCrear ? (
+            <Button iconLeft="plus" onClick={abrirNuevo}>
+              Nueva novedad
+            </Button>
+          ) : undefined
         }
       />
 
@@ -188,10 +197,10 @@ export function NovedadesPage({ onNavegar }) {
           loading={loading}
           error={error}
           onRetry={cargarNovedades}
-          onEditar={abrirEditar}
-          onEliminar={setConfirmacion}
-          onAprobar={(registro) => cambiarEstado(registro, 'APROBADA')}
-          onRechazar={(registro) => cambiarEstado(registro, 'RECHAZADA')}
+          onEditar={puedeEditar ? abrirEditar : undefined}
+          onEliminar={puedeEliminar ? setConfirmacion : undefined}
+          onAprobar={puedeAprobar ? (registro) => cambiarEstado(registro, 'APROBADA') : undefined}
+          onRechazar={puedeAprobar ? (registro) => cambiarEstado(registro, 'RECHAZADA') : undefined}
           orden={{ key: tabla.orden.campo, dir: tabla.orden.direccion }}
           onSort={({ key }) => tabla.cambiarOrden(key)}
         />
@@ -227,7 +236,7 @@ export function NovedadesPage({ onNavegar }) {
       </Modal>
 
       <ConfirmDialog
-        abierto={Boolean(confirmacion)}
+        abierto={puedeEliminar && Boolean(confirmacion)}
         titulo="¿Eliminar novedad?"
         mensaje="La novedad se eliminará de la base de datos."
         textoConfirmar="Eliminar"

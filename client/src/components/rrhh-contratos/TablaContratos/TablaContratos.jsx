@@ -27,6 +27,7 @@ export function TablaContratos({
   onSort,
 }) {
   const registros = filas ?? datos;
+  const conAcciones = Boolean(onVerDetalle || onEditar || onEliminar);
 
   function personaDe(contrato) {
     return (
@@ -118,28 +119,31 @@ export function TablaContratos({
       sort={orden}
       onSort={onSort}
       onRowClick={onVerDetalle}
-      rowActions={(fila) =>
-        [
-          onVerDetalle && {
-            id: `detalle-${fila.id}`,
-            label: 'Ver detalle',
-            icon: 'eye',
-            onClick: () => onVerDetalle(fila),
-          },
-          onEditar && {
-            id: `editar-${fila.id}`,
-            label: 'Editar',
-            icon: 'edit',
-            onClick: () => onEditar(fila),
-          },
-          onEliminar && {
-            id: `eliminar-${fila.id}`,
-            label: 'Eliminar',
-            icon: 'trash',
-            danger: true,
-            onClick: () => onEliminar(fila),
-          },
-        ].filter(Boolean)
+      rowActions={
+        conAcciones
+          ? (fila) =>
+              [
+                onVerDetalle && {
+                  id: `detalle-${fila.id}`,
+                  label: 'Ver detalle',
+                  icon: 'eye',
+                  onClick: () => onVerDetalle(fila),
+                },
+                onEditar && {
+                  id: `editar-${fila.id}`,
+                  label: 'Editar',
+                  icon: 'edit',
+                  onClick: () => onEditar(fila),
+                },
+                onEliminar && {
+                  id: `eliminar-${fila.id}`,
+                  label: 'Eliminar',
+                  icon: 'trash',
+                  danger: true,
+                  onClick: () => onEliminar(fila),
+                },
+              ].filter(Boolean)
+          : undefined
       }
       emptyTitle="Sin contratos registrados"
       emptyMessage="Registra el primer contrato laboral para comenzar."

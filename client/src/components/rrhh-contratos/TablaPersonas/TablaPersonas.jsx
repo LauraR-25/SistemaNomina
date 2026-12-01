@@ -22,6 +22,7 @@ export function TablaPersonas({
   onSort,
 }) {
   const registros = filas ?? datos;
+  const conAcciones = Boolean(onVerDetalle || onEditar || onEliminar);
 
   const columnas = [
     {
@@ -82,28 +83,31 @@ export function TablaPersonas({
       sort={orden}
       onSort={onSort}
       onRowClick={onVerDetalle}
-      rowActions={(fila) =>
-        [
-          onVerDetalle && {
-            id: `detalle-${fila.id}`,
-            label: 'Ver historial',
-            icon: 'eye',
-            onClick: () => onVerDetalle(fila),
-          },
-          onEditar && {
-            id: `editar-${fila.id}`,
-            label: 'Editar',
-            icon: 'edit',
-            onClick: () => onEditar(fila),
-          },
-          onEliminar && {
-            id: `eliminar-${fila.id}`,
-            label: 'Eliminar',
-            icon: 'trash',
-            danger: true,
-            onClick: () => onEliminar(fila),
-          },
-        ].filter(Boolean)
+      rowActions={
+        conAcciones
+          ? (fila) =>
+              [
+                onVerDetalle && {
+                  id: `detalle-${fila.id}`,
+                  label: 'Ver historial',
+                  icon: 'eye',
+                  onClick: () => onVerDetalle(fila),
+                },
+                onEditar && {
+                  id: `editar-${fila.id}`,
+                  label: 'Editar',
+                  icon: 'edit',
+                  onClick: () => onEditar(fila),
+                },
+                onEliminar && {
+                  id: `eliminar-${fila.id}`,
+                  label: 'Eliminar',
+                  icon: 'trash',
+                  danger: true,
+                  onClick: () => onEliminar(fila),
+                },
+              ].filter(Boolean)
+          : undefined
       }
       emptyTitle="Sin personas registradas"
       emptyMessage="Registra una persona para comenzar a gestionar sus contratos."

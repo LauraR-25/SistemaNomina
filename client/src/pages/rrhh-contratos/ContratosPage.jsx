@@ -5,6 +5,7 @@ import { ContratoForm } from '../../components/rrhh-contratos/ContratoForm/index
 import { SalarioHistorial } from '../../components/rrhh-contratos/SalarioHistorial/index.js';
 import { TablaContratos } from '../../components/rrhh-contratos/TablaContratos/index.js';
 import { Badge, Button, ConfirmDialog, DateInput, FormField, Input, Modal, PageHeader, Pagination, SearchInput, Select, Toolbar } from '../../components/common/index.js';
+import { useAccionesPermitidas } from '../../hooks/auth-rbac/useAccionesPermitidas.js';
 import { useAuth } from '../../hooks/auth-rbac/useAuth.js';
 import { useAsignacionesConcepto } from '../../hooks/conceptos-novedades-ley/useAsignacionesConcepto.js';
 import { useConceptos } from '../../hooks/conceptos-novedades-ley/useConceptos.js';
@@ -20,6 +21,14 @@ const FILTROS_ESTADO = [{ value: 'VIGENTE', label: 'Vigentes' }, { value: 'SUSPE
 function nombrePersona(p) { return [p?.primer_nombre, p?.primer_apellido].filter(Boolean).join(' '); }
 
 export function ContratosPage({ onNavegar, contratosIniciales, detalleInicial, asignacionesIniciales, conceptosIniciales }) {
+  const {
+    crear: puedeCrear,
+    editar: puedeEditar,
+    salario: puedeSalario,
+    asignar: puedeAsignar,
+    editarAsignacion: puedeEditarAsignacion,
+    terminarAsignacion: puedeTerminarAsignacion,
+  } = useAccionesPermitidas('rrhh-contratos');
   const { notificar } = useNotificacion();
   const { empresa } = useAuth();
   const { personas } = usePersonas({ empresaId: empresa?.id });
@@ -148,10 +157,10 @@ export function ContratosPage({ onNavegar, contratosIniciales, detalleInicial, a
 
   return (
     <div className={styles.pagina}>
-      <PageHeader titulo="Contratos Laborales" descripcion="Consulta los contratos laborales y la evolución de los salarios." breadcrumbs={[{ label: 'RRHH', onClick: onNavegar ? () => onNavegar({ ruta: '/rrhh', subruta: 'contratos' }) : undefined }, { label: 'Contratos' }]} badge={{ etiqueta: `${registros.length} registros`, variante: 'neutral' }} actions={<Button iconLeft="plus" onClick={() => setModal({ abierto: true, registro: null })}>Nuevo contrato</Button>} />
+      <PageHeader titulo="Contratos Laborales" descripcion="Consulta los contratos laborales y la evolución de los salarios." breadcrumbs={[{ label: 'RRHH', onClick: onNavegar ? () => onNavegar({ ruta: '/rrhh', subruta: 'contratos' }) : undefined }, { label: 'Contratos' }]} badge={{ etiqueta: `${registros.length} registros`, variante: 'neutral' }} actions={puedeCrear ? <Button iconLeft="plus" onClick={() => setModal({ abierto: true, registro: null })}>Nuevo contrato</Button> : undefined} />
       <Toolbar search={<SearchInput value={tabla.busqueda} onValueChange={tabla.setBusqueda} placeholder="Buscar por persona, cargo o estado" ariaLabel="Buscar contratos" />} filters={<Select size="sm" value={filtroEstado} onChange={(e) => setFiltroEstado(e.target.value)} options={FILTROS_ESTADO} placeholder="Todos los estados" aria-label="Filtrar contratos por estado" />} />
       <div className={styles.contenido}>
-        <TablaContratos filas={tabla.filasVisibles} personas={personas} cargos={cargos} loading={cargando || guardando} error={error} onRetry={cargarContratos} onEditar={(r) => setModal({ abierto: true, registro: r })} onEliminar={setConfirmacion} onVerDetalle={abrirDetalle} orden={{ key: tabla.orden.campo, dir: tabla.orden.direccion }} onSort={({ key }) => tabla.cambiarOrden(key)} />
+        <TablaContratos filas={tabla.filasVisibles} personas={personas} cargos={cargos} loading={cargando || guardando} error={error} onRetry={cargarContratos} onEditar={puedeEditar ? (r) => setModal({ abierto: true, registro: r }) : undefined} onEliminar={puedeEditar ? setConfirmacion : undefined} onVerDetalle={abrirDetalle} orden={{ key: tabla.orden.campo, dir: tabla.orden.direccion }} onSort={({ key }) => tabla.cambiarOrden(key)} />
         <Pagination page={tabla.pagina} total={tabla.total} pageSize={tabla.tamPagina} onChange={tabla.setPagina} onPageSizeChange={tabla.setTamPagina} />
       </div>
       <Modal abierto={modal.abierto} onClose={cerrarModal} titulo={modal.registro ? 'Editar contrato' : 'Nuevo contrato'} descripcion={modal.registro ? 'Edita los datos del contrato. El salario se gestiona desde el historial.' : 'El contrato se crea con su salario inicial en una sola operación.'} size="lg">
@@ -175,7 +184,7 @@ export function ContratosPage({ onNavegar, contratosIniciales, detalleInicial, a
               <div><dt>Tipo de pago</dt><dd>{detalle.tipo_pago === 'POR_HORA' ? 'Por hora' : 'Salario fijo'}</dd></div>
               <div><dt>Frecuencia</dt><dd>{detalle.frecuencia_pago}</dd></div>
             </dl>
-            <div className={styles.subtituloRow}><h3 className={styles.subtitulo}>Conceptos asignados</h3><Button size="sm" variant="secondary" onClick={() => abrirAsignacion(null, 'crear')} disabled={!conceptosActivos.length || detalle.estado !== 'VIGENTE'}>Asignar concepto</Button></div>
+            <div className={styles.subtituloRow}><h3 className={styles.subtitulo}>Conceptos asignados</h3>{puedeAsignar && <Button size="sm" variant="secondary" onClick={() => abrirAsignacion(null, 'crear')} disabled={!conceptosActivos.length || detalle.estado !== 'VIGENTE'}>Asignar concepto</Button>}</div>
             {!conceptosActivos.length && (
               <div className={styles.aviso}>
                 No hay conceptos activos disponibles para asignar.
@@ -188,11 +197,11 @@ export function ContratosPage({ onNavegar, contratosIniciales, detalleInicial, a
               loading={cargandoAsignaciones}
               error={errorAsignaciones}
               onRetry={cargarAsignaciones}
-              onEditar={(registro) => abrirAsignacion(registro, 'editar')}
-              onTerminar={(registro) => abrirAsignacion(registro, 'terminar')}
-              emptyAction={conceptosActivos.length > 0 ? <Button size="sm" variant="secondary" onClick={() => abrirAsignacion(null, 'crear')}>Asignar concepto</Button> : null}
+              onEditar={puedeEditarAsignacion ? (registro) => abrirAsignacion(registro, 'editar') : undefined}
+              onTerminar={puedeTerminarAsignacion ? (registro) => abrirAsignacion(registro, 'terminar') : undefined}
+              emptyAction={puedeAsignar && conceptosActivos.length > 0 ? <Button size="sm" variant="secondary" onClick={() => abrirAsignacion(null, 'crear')}>Asignar concepto</Button> : null}
             />
-            <div className={styles.subtituloRow}><h3 className={styles.subtitulo}>Historial salarial</h3><Button size="sm" variant="secondary" onClick={() => setCambioSalario((s) => ({ ...s, abierto: !s.abierto }))}>Registrar cambio de salario</Button></div>
+            <div className={styles.subtituloRow}><h3 className={styles.subtitulo}>Historial salarial</h3>{puedeSalario && <Button size="sm" variant="secondary" onClick={() => setCambioSalario((s) => ({ ...s, abierto: !s.abierto }))}>Registrar cambio de salario</Button>}</div>
             {cambioSalario.abierto && (
               <form className={styles.formCambioSalario} onSubmit={guardarCambioSalario}>
                 <FormField label="Nuevo monto" required><Input type="number" min="0" step="0.01" value={cambioSalario.monto} onChange={(e) => setCambioSalario((s) => ({ ...s, monto: e.target.value }))} required disabled={guardando} /></FormField>
@@ -220,7 +229,7 @@ export function ContratosPage({ onNavegar, contratosIniciales, detalleInicial, a
           />
         </div>
       </Modal>
-      <ConfirmDialog abierto={Boolean(confirmacion)} titulo="¿Finalizar contrato?" mensaje="El contrato pasará a estado FINALIZADO." textoConfirmar="Finalizar" variante="peligro" loading={guardando} onConfirmar={confirmarEstado} onCancelar={() => setConfirmacion(null)} />
+      <ConfirmDialog abierto={puedeEditar && Boolean(confirmacion)} titulo="¿Finalizar contrato?" mensaje="El contrato pasará a estado FINALIZADO." textoConfirmar="Finalizar" variante="peligro" loading={guardando} onConfirmar={confirmarEstado} onCancelar={() => setConfirmacion(null)} />
     </div>
   );
 }

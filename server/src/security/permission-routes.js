@@ -39,6 +39,13 @@ export const OPCIONES_SEGURIDAD = [
     perfiles: ADMIN_RRHH_CONTADOR,
   },
   {
+    nombre: 'SOLICITUDES_CUENTA',
+    descripcion: 'Revisión de solicitudes para crear cuentas de usuario.',
+    orden: 3,
+    subsistema: 'Seguridad',
+    perfiles: ADMIN_RRHH,
+  },
+  {
     nombre: 'CONCEPTOS',
     descripcion: 'Conceptos, novedades, horas y aportes de ley.',
     orden: 3,
@@ -172,6 +179,9 @@ export const RUTAS_CON_PERMISO = [
   route('PATCH', '/prestamos/cuotas/:id', 'Nómina', 'CuotaPrestamo', 'patchCuota', 'PRESTAMOS', ADMIN_CONTADOR),
 
   route('GET', '/seguridad/usuarios', 'Seguridad', 'Usuario', 'getUsuarios', 'SEGURIDAD', SUPER),
+  route('GET', '/seguridad/solicitudes-cuenta', 'Seguridad', 'SolicitudCuenta', 'getSolicitudesCuenta', 'SOLICITUDES_CUENTA', ADMIN_RRHH),
+  route('PATCH', '/seguridad/solicitudes-cuenta/:id/aprobar', 'Seguridad', 'SolicitudCuenta', 'patchAprobarSolicitudCuenta', 'SOLICITUDES_CUENTA', ADMIN_RRHH),
+  route('PATCH', '/seguridad/solicitudes-cuenta/:id/rechazar', 'Seguridad', 'SolicitudCuenta', 'patchRechazarSolicitudCuenta', 'SOLICITUDES_CUENTA', ADMIN_RRHH),
   route('POST', '/seguridad/usuarios', 'Seguridad', 'Usuario', 'postUsuario', 'SEGURIDAD', SUPER),
   route('PATCH', '/seguridad/usuarios/:id', 'Seguridad', 'Usuario', 'patchUsuario', 'SEGURIDAD', SUPER),
   route('PATCH', '/seguridad/usuarios/:id/estado', 'Seguridad', 'Usuario', 'patchEstadoUsuario', 'SEGURIDAD', SUPER),
@@ -182,6 +192,7 @@ export const RUTAS_CON_PERMISO = [
   route('PATCH', '/seguridad/perfiles/:id', 'Seguridad', 'Perfil', 'patchPerfil', 'SEGURIDAD', SUPER),
   route('DELETE', '/seguridad/perfiles/:id', 'Seguridad', 'Perfil', 'deletePerfil', 'SEGURIDAD', SUPER),
   route('GET', '/seguridad/opciones', 'Seguridad', 'Permiso', 'getOpciones', 'SEGURIDAD', SUPER),
+  route('GET', '/seguridad/metodos', 'Seguridad', 'Permiso', 'getMetodos', 'SEGURIDAD', SUPER),
   route('GET', '/seguridad/perfiles/:id/permisos', 'Seguridad', 'Permiso', 'getPermisosPerfil', 'SEGURIDAD', SUPER),
   route('PUT', '/seguridad/perfiles/:id/permisos', 'Seguridad', 'Permiso', 'putPermisosPerfil', 'SEGURIDAD', SUPER),
 

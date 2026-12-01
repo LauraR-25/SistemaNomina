@@ -175,7 +175,7 @@ export async function autenticarUsuario({
       FROM usuario u
       INNER JOIN empresa e ON e.id = u.empresa_id
       LEFT JOIN persona p ON p.id = u.persona_id
-      WHERE u.username = $1
+      WHERE lower(u.username) = lower($1)
     `;
 
     if (empresaId) {

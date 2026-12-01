@@ -33,6 +33,7 @@ export function TablaNovedades({
   onSort,
 }) {
   const registros = filas ?? datos;
+  const conAcciones = Boolean(onEditar || onEliminar || onAprobar || onRechazar);
 
   function buscar(lista, id) {
     return lista.find((item) => String(item.id) === String(id));
@@ -118,39 +119,42 @@ export function TablaNovedades({
       onRetry={onRetry}
       sort={orden}
       onSort={onSort}
-      rowActions={(fila) =>
-        [
-          fila.estado === 'PENDIENTE' &&
-            onAprobar && {
-              id: `aprobar-${fila.id}`,
-              label: 'Aprobar',
-              icon: 'check',
-              onClick: () => onAprobar(fila),
-            },
-          fila.estado === 'PENDIENTE' &&
-            onRechazar && {
-              id: `rechazar-${fila.id}`,
-              label: 'Rechazar',
-              icon: 'x',
-              danger: true,
-              onClick: () => onRechazar(fila),
-            },
-          ['PENDIENTE', 'RECHAZADA'].includes(fila.estado) &&
-            onEditar && {
-              id: `editar-${fila.id}`,
-              label: 'Editar',
-              icon: 'edit',
-              onClick: () => onEditar(fila),
-            },
-          ['PENDIENTE', 'RECHAZADA'].includes(fila.estado) &&
-            onEliminar && {
-            id: `eliminar-${fila.id}`,
-            label: 'Eliminar',
-            icon: 'trash',
-            danger: true,
-            onClick: () => onEliminar(fila),
-          },
-        ].filter(Boolean)
+      rowActions={
+        conAcciones
+          ? (fila) =>
+              [
+                fila.estado === 'PENDIENTE' &&
+                  onAprobar && {
+                    id: `aprobar-${fila.id}`,
+                    label: 'Aprobar',
+                    icon: 'check',
+                    onClick: () => onAprobar(fila),
+                  },
+                fila.estado === 'PENDIENTE' &&
+                  onRechazar && {
+                    id: `rechazar-${fila.id}`,
+                    label: 'Rechazar',
+                    icon: 'x',
+                    danger: true,
+                    onClick: () => onRechazar(fila),
+                  },
+                ['PENDIENTE', 'RECHAZADA'].includes(fila.estado) &&
+                  onEditar && {
+                    id: `editar-${fila.id}`,
+                    label: 'Editar',
+                    icon: 'edit',
+                    onClick: () => onEditar(fila),
+                  },
+                ['PENDIENTE', 'RECHAZADA'].includes(fila.estado) &&
+                  onEliminar && {
+                    id: `eliminar-${fila.id}`,
+                    label: 'Eliminar',
+                    icon: 'trash',
+                    danger: true,
+                    onClick: () => onEliminar(fila),
+                  },
+              ].filter(Boolean)
+          : undefined
       }
       emptyTitle="Sin novedades registradas"
       emptyMessage="Registra la primera novedad de nómina para comenzar."

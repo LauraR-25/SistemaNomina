@@ -15,6 +15,7 @@ import {
   Tabs,
   Toolbar,
 } from '../../components/common/index.js';
+import { useAccionesPermitidas } from '../../hooks/auth-rbac/useAccionesPermitidas.js';
 import { useAuth } from '../../hooks/auth-rbac/useAuth.js';
 import { useAportesLey } from '../../hooks/conceptos-novedades-ley/useAportesLey.js';
 import { useContratos } from '../../hooks/rrhh-contratos/useContratos.js';
@@ -30,6 +31,13 @@ const PESTANAS = [
 ];
 
 export function AportesLeyPage({ onNavegar }) {
+  const {
+    crearAfiliacion: puedeCrearAfiliacion,
+    editarAfiliacion: puedeEditarAfiliacion,
+    eliminarAfiliacion: puedeEliminarAfiliacion,
+    crearParametro: puedeCrearParametro,
+    editarParametro: puedeEditarParametro,
+  } = useAccionesPermitidas('conceptos-aportes-ley');
   const { notificar } = useNotificacion();
   const { empresa } = useAuth();
   const {
@@ -219,7 +227,7 @@ export function AportesLeyPage({ onNavegar }) {
   const accionesCatalogo = esParametros
     ? (fila) =>
         [
-          !fila.es_global && {
+          !fila.es_global && puedeEditarParametro && {
             id: `editar-${fila.id}`,
             label: 'Editar',
             icon: 'edit',
@@ -242,11 +250,11 @@ export function AportesLeyPage({ onNavegar }) {
         ]}
         badge={{ etiqueta: 'Base de datos', variante: 'success' }}
         actions={
-          esAfiliaciones ? (
+          esAfiliaciones && puedeCrearAfiliacion ? (
             <Button iconLeft="plus" onClick={() => abrirNuevo('afiliacion')}>
               Nueva afiliación
             </Button>
-          ) : esParametros ? (
+          ) : esParametros && puedeCrearParametro ? (
             <Button iconLeft="plus" onClick={() => abrirNuevo('parametro')}>
               Nuevo parámetro
             </Button>
@@ -294,8 +302,10 @@ export function AportesLeyPage({ onNavegar }) {
             loading={cargando}
             error={error}
             onRetry={cargarTodo}
-            onEditar={(registro) => abrirEditar('afiliacion', registro)}
-            onEliminar={setConfirmacion}
+            onEditar={puedeEditarAfiliacion
+              ? (registro) => abrirEditar('afiliacion', registro)
+              : undefined}
+            onEliminar={puedeEliminarAfiliacion ? setConfirmacion : undefined}
             orden={{ key: tabla.orden.campo, dir: tabla.orden.direccion }}
             onSort={({ key }) => tabla.cambiarOrden(key)}
           />
@@ -364,7 +374,7 @@ export function AportesLeyPage({ onNavegar }) {
       </Modal>
 
       <ConfirmDialog
-        abierto={Boolean(confirmacion)}
+        abierto={puedeEliminarAfiliacion && Boolean(confirmacion)}
         titulo="¿Eliminar afiliación?"
         mensaje="La afiliación se eliminará de la base de datos."
         textoConfirmar="Eliminar"

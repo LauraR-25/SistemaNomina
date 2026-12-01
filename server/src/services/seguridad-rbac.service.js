@@ -286,6 +286,15 @@ export async function listarOpcionesSeguridad() {
     INNER JOIN subsistema s ON s.id=o.subsistema_id WHERE o.activo=TRUE AND s.activo=TRUE ORDER BY s.nombre,o.orden,o.nombre`);
   return res.rows;
 }
+export async function listarMetodosSeguridad() {
+  const res = await pool.query(`SELECT m.id,s.nombre AS subsistema,c.nombre AS clase,m.nombre AS metodo
+    FROM metodo m
+    INNER JOIN clase c ON c.id=m.clase_id AND c.activo=TRUE
+    INNER JOIN subsistema s ON s.id=c.subsistema_id AND s.activo=TRUE
+    WHERE m.activo=TRUE
+    ORDER BY s.nombre,c.nombre,m.nombre`);
+  return res.rows.map((fila) => ({ ...fila, id: Number(fila.id) }));
+}
 export async function listarPermisosPerfil(perfilId, empresaId) {
   const perfil = await pool.query('SELECT id,nombre_perfil FROM perfil WHERE id=$1 AND empresa_id=$2', [perfilId, empresaId]);
   if (!perfil.rows[0]) throw fallar(404, 'El perfil no fue encontrado.');

@@ -12,6 +12,7 @@ import {
   Select,
   Toolbar,
 } from '../../components/common/index.js';
+import { useAccionesPermitidas } from '../../hooks/auth-rbac/useAccionesPermitidas.js';
 import { useAuth } from '../../hooks/auth-rbac/useAuth.js';
 import { useConceptos } from '../../hooks/conceptos-novedades-ley/useConceptos.js';
 import { useNotificacion } from '../../hooks/ui/useNotificacion.js';
@@ -45,6 +46,12 @@ function esSistema(concepto) {
 }
 
 export function ConceptosPage({ onNavegar, conceptosIniciales }) {
+  const {
+    crear: puedeCrear,
+    editar: puedeEditar,
+    desactivar: puedeDesactivar,
+    eliminar: puedeEliminar,
+  } = useAccionesPermitidas('conceptos-conceptos');
   const { notificar } = useNotificacion();
   const { empresa } = useAuth();
   const {
@@ -171,6 +178,14 @@ export function ConceptosPage({ onNavegar, conceptosIniciales }) {
 
   const eliminarHabilitado = (registro) => !esSistema(registro);
 
+  function confirmarDesactivar(registro) {
+    setConfirmacion({ tipo: 'desactivar', registro });
+  }
+
+  function confirmarEliminar(registro) {
+    if (eliminarHabilitado(registro)) setConfirmacion({ tipo: 'eliminar', registro });
+  }
+
   return (
     <div className={styles.pagina}>
       <PageHeader
@@ -190,9 +205,11 @@ export function ConceptosPage({ onNavegar, conceptosIniciales }) {
           variante: 'neutral',
         }}
         actions={
-          <Button iconLeft="plus" onClick={abrirNuevo}>
-            Nuevo concepto
-          </Button>
+          puedeCrear ? (
+            <Button iconLeft="plus" onClick={abrirNuevo}>
+              Nuevo concepto
+            </Button>
+          ) : undefined
         }
       />
 
@@ -241,15 +258,9 @@ export function ConceptosPage({ onNavegar, conceptosIniciales }) {
           loading={loading || guardando}
           error={error}
           onRetry={cargarConceptos}
-          onEditar={abrirEditar}
-          onDesactivar={(registro) =>
-            setConfirmacion({ tipo: 'desactivar', registro })
-          }
-          onEliminar={(registro) =>
-            eliminarHabilitado(registro)
-              ? setConfirmacion({ tipo: 'eliminar', registro })
-              : undefined
-          }
+          onEditar={puedeEditar ? abrirEditar : undefined}
+          onDesactivar={puedeDesactivar ? confirmarDesactivar : undefined}
+          onEliminar={puedeEliminar ? confirmarEliminar : undefined}
           orden={{ key: tabla.orden.campo, dir: tabla.orden.direccion }}
           onSort={({ key }) => tabla.cambiarOrden(key)}
         />
@@ -288,7 +299,7 @@ export function ConceptosPage({ onNavegar, conceptosIniciales }) {
       </Modal>
 
       <ConfirmDialog
-        abierto={Boolean(confirmacion)}
+        abierto={Boolean(confirmacion) && (confirmacion.tipo === 'eliminar' ? puedeEliminar : puedeDesactivar)}
         titulo={
           confirmacion?.tipo === 'eliminar'
             ? '¿Eliminar concepto?'

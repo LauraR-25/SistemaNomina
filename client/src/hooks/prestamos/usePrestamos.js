@@ -47,6 +47,15 @@ export function usePrestamos(empresaId) {
     return anulado;
   }, [cargarPrestamos, headers]);
 
+  const aprobarPrestamo = useCallback(async (id) => {
+    const aprobado = resolver(
+      await patch(`/prestamos/${id}/aprobar`, {}, headers),
+      'No fue posible aprobar el préstamo.'
+    );
+    await cargarPrestamos();
+    return aprobado;
+  }, [cargarPrestamos, headers]);
+
   return {
     prestamos,
     loading,
@@ -54,6 +63,7 @@ export function usePrestamos(empresaId) {
     cargarPrestamos,
     crearPrestamo,
     anularPrestamo,
+    aprobarPrestamo,
   };
 }
 

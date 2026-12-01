@@ -1,12 +1,14 @@
 import { useEffect, useMemo, useState } from 'react';
 import { TablaBancos } from '../../components/catalogos-tenant/TablaBancos/index.js';
 import {
+  EmptyState,
   PageHeader,
   Pagination,
   SearchInput,
   Select,
   Toolbar,
 } from '../../components/common/index.js';
+import { useAccionesPermitidas } from '../../hooks/auth-rbac/useAccionesPermitidas.js';
 import { useCatalogos } from '../../hooks/catalogos-tenant/useCatalogos.js';
 import { useTablaControles } from '../../hooks/ui/useTablaControles.js';
 import {
@@ -21,6 +23,7 @@ const FILTROS_ESTADO = [
 ];
 
 export function BancosPage({ onNavegar }) {
+  const { ver: puedeVer } = useAccionesPermitidas('catalogos-bancos');
   const [filtroEstado, setFiltroEstado] = useState('');
   const {
     bancos,
@@ -64,44 +67,56 @@ export function BancosPage({ onNavegar }) {
         badge={{ etiqueta: 'Solo lectura', variante: 'info' }}
       />
 
-      <Toolbar
-        search={
-          <SearchInput
-            value={tabla.busqueda}
-            onValueChange={tabla.setBusqueda}
-            placeholder="Buscar por código o nombre"
-            ariaLabel="Buscar bancos"
-          />
-        }
-        filters={
-          <Select
-            size="sm"
-            value={filtroEstado}
-            onChange={(evento) => setFiltroEstado(evento.target.value)}
-            options={FILTROS_ESTADO}
-            placeholder="Todos los estados"
-            aria-label="Filtrar bancos por estado"
-          />
-        }
-      />
+      {puedeVer && (
+        <Toolbar
+          search={
+            <SearchInput
+              value={tabla.busqueda}
+              onValueChange={tabla.setBusqueda}
+              placeholder="Buscar por código o nombre"
+              ariaLabel="Buscar bancos"
+            />
+          }
+          filters={
+            <Select
+              size="sm"
+              value={filtroEstado}
+              onChange={(evento) => setFiltroEstado(evento.target.value)}
+              options={FILTROS_ESTADO}
+              placeholder="Todos los estados"
+              aria-label="Filtrar bancos por estado"
+            />
+          }
+        />
+      )}
 
       <div className={styles.contenido}>
-        <TablaBancos
-          filas={tabla.filasVisibles}
-          loading={loading}
-          error={error}
-          onRetry={cargarCatalogos}
-          orden={{ key: tabla.orden.campo, dir: tabla.orden.direccion }}
-          onSort={({ key }) => tabla.cambiarOrden(key)}
-        />
+        {puedeVer ? (
+          <>
+            <TablaBancos
+              filas={tabla.filasVisibles}
+              loading={loading}
+              error={error}
+              onRetry={cargarCatalogos}
+              orden={{ key: tabla.orden.campo, dir: tabla.orden.direccion }}
+              onSort={({ key }) => tabla.cambiarOrden(key)}
+            />
 
-        <Pagination
-          page={tabla.pagina}
-          total={tabla.total}
-          pageSize={tabla.tamPagina}
-          onChange={tabla.setPagina}
-          onPageSizeChange={tabla.setTamPagina}
-        />
+            <Pagination
+              page={tabla.pagina}
+              total={tabla.total}
+              pageSize={tabla.tamPagina}
+              onChange={tabla.setPagina}
+              onPageSizeChange={tabla.setTamPagina}
+            />
+          </>
+        ) : (
+          <EmptyState
+            titulo="Sin acceso a los bancos"
+            mensaje="No tienes permiso para consultar este catálogo."
+            image={false}
+          />
+        )}
       </div>
     </div>
   );

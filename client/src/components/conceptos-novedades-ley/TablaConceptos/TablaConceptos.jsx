@@ -28,6 +28,7 @@ export function TablaConceptos({
   onSort,
 }) {
   const registros = filas ?? datos;
+  const conAcciones = Boolean(onEditar || onDesactivar || onEliminar);
   const esSistema = (concepto) =>
     concepto.categoria === 'LEY' || concepto.categoria === 'SALARIO_BASE';
 
@@ -139,30 +140,33 @@ export function TablaConceptos({
       onRetry={onRetry}
       sort={orden}
       onSort={onSort}
-      rowActions={(fila) =>
-        [
-          onEditar && {
-            id: `editar-${fila.id}`,
-            label: 'Editar',
-            icon: 'edit',
-            onClick: () => onEditar(fila),
-          },
-          (onDesactivar ?? onEliminar) && {
-            id: `desactivar-${fila.id}`,
-            label: 'Desactivar',
-            icon: 'lock',
-            danger: true,
-            onClick: () => (onDesactivar ?? onEliminar)(fila),
-          },
-          onEliminar &&
-            !esSistema(fila) && {
-              id: `eliminar-${fila.id}`,
-              label: 'Eliminar',
-              icon: 'trash',
-              danger: true,
-              onClick: () => onEliminar(fila),
-            },
-        ].filter(Boolean)
+      rowActions={
+        conAcciones
+          ? (fila) =>
+              [
+                onEditar && {
+                  id: `editar-${fila.id}`,
+                  label: 'Editar',
+                  icon: 'edit',
+                  onClick: () => onEditar(fila),
+                },
+                onDesactivar && {
+                  id: `desactivar-${fila.id}`,
+                  label: 'Desactivar',
+                  icon: 'lock',
+                  danger: true,
+                  onClick: () => onDesactivar(fila),
+                },
+                onEliminar &&
+                  !esSistema(fila) && {
+                    id: `eliminar-${fila.id}`,
+                    label: 'Eliminar',
+                    icon: 'trash',
+                    danger: true,
+                    onClick: () => onEliminar(fila),
+                  },
+              ].filter(Boolean)
+          : undefined
       }
       emptyTitle="Sin conceptos registrados"
       emptyMessage="Registra el primer concepto de nómina para comenzar."

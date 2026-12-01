@@ -3,6 +3,7 @@ import { MODULOS_NAVEGACION } from './config/navigation.config.js';
 import { REGISTRO_PAGINAS } from './config/paginas.config.js';
 import { EmptyState } from './components/common/data/EmptyState/index.js';
 import { ErrorBoundary } from './components/common/feedback/ErrorBoundary/index.js';
+import { Loader } from './components/common/feedback/Loader/index.js';
 import { useAuth } from './hooks/auth-rbac/useAuth.js';
 import { MainLayout } from './layouts/MainLayout.jsx';
 import { LoginPage } from './pages/auth-rbac/LoginPage.jsx';
@@ -68,14 +69,33 @@ function ModuloEnConstruccion() {
 }
 
 export function AppShell() {
-  const { sesion, seguridadNominaAceptada, cerrarSesion } = useAuth();
+  const {
+    sesion,
+    seguridadNominaAceptada,
+    cerrarSesion,
+    accesoDenegado,
+    limpiarAccesoDenegado,
+    renovandoSesion,
+  } = useAuth();
   const [{ ruta: rutaSolicitada, subruta: subrutaSolicitada }, setNavegacion] =
-    useState(() => ({
-      ruta: sesion ? '/seguridad-nomina' : '/login',
-      subruta: null,
-    }));
+    useState(() => {
+      const tieneTokenRestablecimiento = Boolean(
+        new URLSearchParams(window.location.search).get('restablecer')
+      );
+      return {
+        ruta: tieneTokenRestablecimiento
+          ? '/login'
+          : sesion
+            ? '/seguridad-nomina'
+            : '/login',
+        subruta: null,
+      };
+    });
 
   const { ruta, subruta } = useMemo(() => {
+    if (new URLSearchParams(window.location.search).has('restablecer')) {
+      return { ruta: '/login', subruta: null };
+    }
     if (!sesion) return { ruta: '/login', subruta: null };
     if (!seguridadNominaAceptada) {
       return { ruta: '/seguridad-nomina', subruta: null };
@@ -87,15 +107,20 @@ export function AppShell() {
     return { ruta: rutaSolicitada, subruta: subrutaSolicitada };
   }, [sesion, seguridadNominaAceptada, rutaSolicitada, subrutaSolicitada]);
 
+  const rutaEfectiva = subruta ? `${ruta}/${subruta}` : ruta;
+
   function navegar(destino) {
+    limpiarAccesoDenegado();
     setNavegacion(dividirDestino(destino));
   }
 
   function irASeguridadNomina() {
+    limpiarAccesoDenegado();
     setNavegacion({ ruta: '/seguridad-nomina', subruta: null });
   }
 
   function irAInicio() {
+    limpiarAccesoDenegado();
     setNavegacion({ ruta: '/inicio', subruta: null });
   }
 
@@ -105,11 +130,11 @@ export function AppShell() {
   }
 
   const resolucion = resolverRuta({
-    path: ruta,
+    path: rutaEfectiva,
     sesion,
     seguridadNominaAceptada,
   });
-  const acceso = RUTAS_APP.some((entrada) => entrada.path === ruta)
+  const acceso = RUTAS_APP.some((entrada) => entrada.path === rutaEfectiva)
     ? resolucion.acceso
     : resolverRuta({
         path: '/inicio',
@@ -118,7 +143,8 @@ export function AppShell() {
       }).acceso;
 
   const hayDenegacion =
-    acceso?.permitido === false && MOTIVOS_DENEGACION.has(acceso?.motivo);
+    Boolean(accesoDenegado) ||
+    (acceso?.permitido === false && MOTIVOS_DENEGACION.has(acceso?.motivo));
   const Pagina = REGISTRO_PAGINAS[`${ruta}|${subruta ?? ''}`];
 
   function conLayout(contenido) {
@@ -134,42 +160,55 @@ export function AppShell() {
     );
   }
 
-  if (hayDenegacion || ruta === '/acceso-denegado') {
-    return conLayout(<AccesoDenegadoPage onVolver={irAInicio} />);
+  function renderContenido() {
+    if (hayDenegacion || ruta === '/acceso-denegado') {
+      return conLayout(
+        <AccesoDenegadoPage
+          mensaje={accesoDenegado?.mensaje}
+          onVolver={irAInicio}
+        />
+      );
+    }
+
+    if (!esRutaValida(ruta, subruta)) {
+      return conLayout(<NotFoundPage onVolver={irAInicio} />);
+    }
+
+    if (ruta === '/login' || !sesion) {
+      return <LoginPage onContinuar={irASeguridadNomina} />;
+    }
+
+    if (sesion.usuario?.debeCambiarClave) {
+      return <CambiarClavePage obligatoria onCerrarSesion={manejarCerrarSesion} />;
+    }
+
+    if (ruta === '/seguridad-nomina') {
+      return <SeguridadNominaPage onContinuar={irAInicio} />;
+    }
+
+    if (!seguridadNominaAceptada || !acceso?.permitido) {
+      return resolucion.ruta === '/seguridad-nomina' ? (
+        <SeguridadNominaPage onContinuar={irAInicio} />
+      ) : (
+        <LoginPage onContinuar={irASeguridadNomina} />
+      );
+    }
+
+    const Contenido = Pagina ?? ModuloEnConstruccion;
+
+    return conLayout(<Contenido onNavegar={navegar} />);
   }
 
-  if (!esRutaValida(ruta, subruta)) {
-    return conLayout(<NotFoundPage onVolver={irAInicio} />);
-  }
+  const contenido = renderContenido();
 
-  if (ruta === '/login' || !sesion) {
-    return <LoginPage onContinuar={irASeguridadNomina} />;
-  }
-
-  if (sesion.usuario?.debeCambiarClave) {
-    return (
-      <CambiarClavePage
-        obligatoria
-        onCerrarSesion={manejarCerrarSesion}
-      />
-    );
-  }
-
-  if (ruta === '/seguridad-nomina') {
-    return <SeguridadNominaPage onContinuar={irAInicio} />;
-  }
-
-  if (!seguridadNominaAceptada || !acceso?.permitido) {
-    return resolucion.ruta === '/seguridad-nomina' ? (
-      <SeguridadNominaPage onContinuar={irAInicio} />
-    ) : (
-      <LoginPage onContinuar={irASeguridadNomina} />
-    );
-  }
-
-  const Contenido = Pagina ?? ModuloEnConstruccion;
-
-  return conLayout(<Contenido onNavegar={navegar} />);
+  return (
+    <>
+      {contenido}
+      {renovandoSesion && (
+        <Loader variant="pantalla" size="lg" mensaje="Renovando sesión..." />
+      )}
+    </>
+  );
 }
 
 export default AppShell;

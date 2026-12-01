@@ -96,6 +96,25 @@ test('el login exitoso reinicia intentos y registra ultimo_acceso', async () => 
   assert.deepEqual(actualizacion.params, [usuario.usuario_id]);
 });
 
+test('el login encuentra usuarios sin distinguir mayúsculas', async () => {
+  const { consultas, dependencias } = crearDependencias({
+    actualizarPassword: true,
+  });
+
+  const resultado = await autenticarUsuario(
+    {
+      username: 'Ana',
+      password: 'correcta',
+      empresaRif: 'J-40123456-7',
+    },
+    dependencias
+  );
+
+  assert.equal(resultado.ok, true);
+  assert.match(consultas[0].sql, /lower\(u\.username\) = lower\(\$1\)/);
+  assert.deepEqual(consultas[0].params, ['Ana', 'J-40123456-7']);
+});
+
 test('el servicio rechaza login sin empresa antes de consultar usuarios', async () => {
   let conecto = false;
   const resultado = await autenticarUsuario(

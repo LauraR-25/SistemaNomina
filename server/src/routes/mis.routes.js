@@ -2,7 +2,7 @@ import { Router } from 'express';
 import {
   getMiContrato,
   getMiCuentaBancaria,
-  getMiPerfil,
+  getMisPerfil,
   getMiPrestamo,
   getMiRecibo,
   getMisAfiliaciones,
@@ -14,7 +14,7 @@ import {
 
 const router = Router();
 
-router.get('/perfil', getMiPerfil);
+router.get('/perfil', getMisPerfil);
 router.get('/contrato', getMiContrato);
 router.get('/recibos', getMisRecibos);
 router.get('/recibos/:id', getMiRecibo);

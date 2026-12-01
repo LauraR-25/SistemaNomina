@@ -4,9 +4,9 @@ import {
   obtenerCuentaBancaria,
 } from '../services/catalogos-tenant.service.js';
 import { obtenerContratoPropio } from '../services/contratos.service.js';
+import { obtenerMiPerfil } from '../services/auth-rbac.service.js';
 import {
   listarRecibos,
-  obtenerMiPerfil,
   obtenerRecibo,
 } from '../services/nomina-recibos.service.js';
 import {

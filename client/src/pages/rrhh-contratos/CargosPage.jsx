@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { CargoForm } from '../../components/rrhh-contratos/CargoForm/index.js';
 import { TablaCargos } from '../../components/rrhh-contratos/TablaCargos/index.js';
 import { Button, ConfirmDialog, Modal, PageHeader, Pagination, SearchInput, Select, Toolbar } from '../../components/common/index.js';
+import { useAccionesPermitidas } from '../../hooks/auth-rbac/useAccionesPermitidas.js';
 import { useAuth } from '../../hooks/auth-rbac/useAuth.js';
 import { useCargos } from '../../hooks/rrhh-contratos/useCargos.js';
 import { useNotificacion } from '../../hooks/ui/useNotificacion.js';
@@ -11,6 +12,7 @@ import styles from './CargosPage.module.css';
 const FILTROS_ESTADO = [{ value: 'ACTIVO', label: 'Activos' }, { value: 'INACTIVO', label: 'Inactivos' }];
 
 export function CargosPage({ onNavegar }) {
+  const { crear: puedeCrear, editar: puedeEditar, eliminar: puedeEliminar } = useAccionesPermitidas('rrhh-cargos');
   const { notificar } = useNotificacion();
   const { empresa } = useAuth();
   const { cargos, cargando, error, cargarCargos, crearCargo, actualizarCargo, eliminarCargo, desactivarCargo } = useCargos({ empresaId: empresa?.id });
@@ -65,14 +67,14 @@ export function CargosPage({ onNavegar }) {
         descripcion="Administra los cargos que se asocian a los contratos laborales."
         breadcrumbs={[{ label: 'RRHH', onClick: onNavegar ? () => onNavegar('/rrhh') : undefined }, { label: 'Cargos' }]}
         badge={{ etiqueta: `${registros.length} registros`, variante: 'neutral' }}
-        actions={<Button iconLeft="plus" onClick={() => setModal({ abierto: true, registro: null })}>Nuevo cargo</Button>}
+        actions={puedeCrear ? <Button iconLeft="plus" onClick={() => setModal({ abierto: true, registro: null })}>Nuevo cargo</Button> : undefined}
       />
       <Toolbar
         search={<SearchInput value={tabla.busqueda} onValueChange={tabla.setBusqueda} placeholder="Buscar por nombre o descripción" ariaLabel="Buscar cargos" />}
         filters={<Select size="sm" value={filtroEstado} onChange={(e) => setFiltroEstado(e.target.value)} options={FILTROS_ESTADO} placeholder="Todos los estados" aria-label="Filtrar cargos por estado" />}
       />
       <div className={styles.contenido}>
-        <TablaCargos filas={tabla.filasVisibles} loading={cargando || guardando} error={error} onRetry={cargarCargos} onEditar={(r) => setModal({ abierto: true, registro: r })} onEliminar={setConfirmacion} orden={{ key: tabla.orden.campo, dir: tabla.orden.direccion }} onSort={({ key }) => tabla.cambiarOrden(key)} />
+        <TablaCargos filas={tabla.filasVisibles} loading={cargando || guardando} error={error} onRetry={cargarCargos} onEditar={puedeEditar ? (r) => setModal({ abierto: true, registro: r }) : undefined} onEliminar={puedeEliminar ? setConfirmacion : undefined} orden={{ key: tabla.orden.campo, dir: tabla.orden.direccion }} onSort={({ key }) => tabla.cambiarOrden(key)} />
         <Pagination page={tabla.pagina} total={tabla.total} pageSize={tabla.tamPagina} onChange={tabla.setPagina} onPageSizeChange={tabla.setTamPagina} />
       </div>
       <Modal abierto={modal.abierto} onClose={cerrarModal} titulo={modal.registro ? 'Editar cargo' : 'Nuevo cargo'} descripcion="Completa los datos del cargo." size="sm">
@@ -80,7 +82,7 @@ export function CargosPage({ onNavegar }) {
           <CargoForm key={modal.registro?.id ?? 'nuevo'} initialData={modal.registro ?? undefined} onSubmit={guardar} onCancel={cerrarModal} loading={guardando} submitLabel={modal.registro ? 'Guardar cambios' : 'Registrar cargo'} />
         </div>
       </Modal>
-      <ConfirmDialog abierto={Boolean(confirmacion)} titulo={confirmacion?.activo !== false ? '¿Desactivar cargo?' : '¿Eliminar cargo?'} mensaje={confirmacion?.activo !== false ? `Se desactivará "${confirmacion?.nombre ?? ''}".` : `Se eliminará "${confirmacion?.nombre ?? ''}". Esta acción no se puede deshacer.`} textoConfirmar={confirmacion?.activo !== false ? 'Desactivar' : 'Eliminar'} variante="peligro" loading={guardando} onConfirmar={confirmarEliminacion} onCancelar={() => setConfirmacion(null)} />
+      <ConfirmDialog abierto={puedeEliminar && Boolean(confirmacion)} titulo={confirmacion?.activo !== false ? '¿Desactivar cargo?' : '¿Eliminar cargo?'} mensaje={confirmacion?.activo !== false ? `Se desactivará "${confirmacion?.nombre ?? ''}".` : `Se eliminará "${confirmacion?.nombre ?? ''}". Esta acción no se puede deshacer.`} textoConfirmar={confirmacion?.activo !== false ? 'Desactivar' : 'Eliminar'} variante="peligro" loading={guardando} onConfirmar={confirmarEliminacion} onCancelar={() => setConfirmacion(null)} />
     </div>
   );
 }

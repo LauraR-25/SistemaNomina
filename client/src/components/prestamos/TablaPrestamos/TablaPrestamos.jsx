@@ -29,6 +29,7 @@ export function TablaPrestamos({
   onRetry,
   onEditar,
   onEliminar,
+  onAprobar,
   onVerCuotas,
   orden,
   onSort,
@@ -165,6 +166,13 @@ export function TablaPrestamos({
             danger: true,
             onClick: () => onEliminar(fila),
           },
+          fila.estado === 'SOLICITADO' &&
+            onAprobar && {
+              id: `aprobar-${fila.id}`,
+              label: 'Aprobar préstamo',
+              icon: 'check',
+              onClick: () => onAprobar(fila),
+            },
         ].filter(Boolean)
       }
       emptyTitle="Sin préstamos registrados"

@@ -11,6 +11,7 @@ import {
   Select,
   Toolbar,
 } from '../../components/common/index.js';
+import { useAccionesPermitidas } from '../../hooks/auth-rbac/useAccionesPermitidas.js';
 import { useCatalogos } from '../../hooks/catalogos-tenant/useCatalogos.js';
 import { useCuentasBancarias } from '../../hooks/catalogos-tenant/useCuentasBancarias.js';
 import { usePersonas } from '../../hooks/rrhh-contratos/usePersonas.js';
@@ -34,6 +35,7 @@ const FILTROS_ESTADO = [
 ];
 
 export function CuentasBancariasPage({ onNavegar }) {
+  const { crear: puedeCrear, editar: puedeEditar, eliminar: puedeEliminar } = useAccionesPermitidas('catalogos-cuentas-bancarias');
   const { notificar } = useNotificacion();
   const { bancos, loading: cargandoBancos, error: errorBancos, cargarCatalogos } = useCatalogos();
   const { personas, loading: cargandoPersonas, cargarPersonas } = usePersonas();
@@ -147,9 +149,11 @@ export function CuentasBancariasPage({ onNavegar }) {
         ]}
         badge={{ etiqueta: `${registros.length} registros`, variante: 'neutral' }}
         actions={
-          <Button iconLeft="plus" onClick={abrirNuevo}>
-            Nueva cuenta
-          </Button>
+          puedeCrear ? (
+            <Button iconLeft="plus" onClick={abrirNuevo}>
+              Nueva cuenta
+            </Button>
+          ) : undefined
         }
       />
 
@@ -190,8 +194,8 @@ export function CuentasBancariasPage({ onNavegar }) {
           loading={cargandoBancos || cargandoCuentas || cargandoPersonas || guardando}
           error={errorBancos || errorCuentas}
           onRetry={recargar}
-          onEditar={abrirEditar}
-          onEliminar={setConfirmacion}
+          onEditar={puedeEditar ? abrirEditar : undefined}
+          onEliminar={puedeEliminar ? setConfirmacion : undefined}
           orden={{ key: tabla.orden.campo, dir: tabla.orden.direccion }}
           onSort={({ key }) => tabla.cambiarOrden(key)}
         />
@@ -227,7 +231,7 @@ export function CuentasBancariasPage({ onNavegar }) {
       </Modal>
 
       <ConfirmDialog
-        abierto={Boolean(confirmacion)}
+        abierto={puedeEliminar && Boolean(confirmacion)}
         titulo="¿Eliminar cuenta bancaria?"
         mensaje={`Se eliminará la cuenta ${
           confirmacion?.nro_cuenta ?? confirmacion?.numero_cuenta ?? ''

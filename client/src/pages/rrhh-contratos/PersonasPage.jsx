@@ -3,6 +3,7 @@ import { PersonaForm } from '../../components/rrhh-contratos/PersonaForm/index.j
 import { SalarioHistorial } from '../../components/rrhh-contratos/SalarioHistorial/index.js';
 import { TablaPersonas } from '../../components/rrhh-contratos/TablaPersonas/index.js';
 import { Badge, Button, ConfirmDialog, Modal, PageHeader, Pagination, SearchInput, Select, Toolbar } from '../../components/common/index.js';
+import { useAccionesPermitidas } from '../../hooks/auth-rbac/useAccionesPermitidas.js';
 import { useAuth } from '../../hooks/auth-rbac/useAuth.js';
 import { usePersonas } from '../../hooks/rrhh-contratos/usePersonas.js';
 import { useNotificacion } from '../../hooks/ui/useNotificacion.js';
@@ -13,6 +14,7 @@ const FILTROS_ESTADO = [{ value: 'ACTIVO', label: 'Activos' }, { value: 'INACTIV
 function nombreCompleto(p) { return [p?.primer_nombre, p?.segundo_nombre, p?.primer_apellido, p?.segundo_apellido].filter(Boolean).join(' '); }
 
 export function PersonasPage({ onNavegar }) {
+  const { crear: puedeCrear, editar: puedeEditar, eliminar: puedeEliminar } = useAccionesPermitidas('rrhh-personas');
   const { notificar } = useNotificacion();
   const { empresa } = useAuth();
   const { personas, loading, error, cargarPersonas, crearPersona, actualizarPersona, eliminarPersona } = usePersonas({ empresaId: empresa?.id });
@@ -56,10 +58,10 @@ export function PersonasPage({ onNavegar }) {
 
   return (
     <div className={styles.pagina}>
-      <PageHeader titulo="Personas y Empleados" descripcion="Gestiona las personas y consulta su historial salarial." breadcrumbs={[{ label: 'RRHH', onClick: onNavegar ? () => onNavegar('/rrhh') : undefined }, { label: 'Personas' }]} badge={{ etiqueta: `${registros.length} registros`, variante: 'neutral' }} actions={<Button iconLeft="plus" onClick={() => setModal({ abierto: true, registro: null })}>Nueva persona</Button>} />
+      <PageHeader titulo="Personas y Empleados" descripcion="Gestiona las personas y consulta su historial salarial." breadcrumbs={[{ label: 'RRHH', onClick: onNavegar ? () => onNavegar('/rrhh') : undefined }, { label: 'Personas' }]} badge={{ etiqueta: `${registros.length} registros`, variante: 'neutral' }} actions={puedeCrear ? <Button iconLeft="plus" onClick={() => setModal({ abierto: true, registro: null })}>Nueva persona</Button> : undefined} />
       <Toolbar search={<SearchInput value={tabla.busqueda} onValueChange={tabla.setBusqueda} placeholder="Buscar por cédula, nombre, correo o teléfono" ariaLabel="Buscar personas" />} filters={<Select size="sm" value={filtroEstado} onChange={(e) => setFiltroEstado(e.target.value)} options={FILTROS_ESTADO} placeholder="Todos los estados" aria-label="Filtrar personas por estado" />} />
       <div className={styles.contenido}>
-        <TablaPersonas filas={tabla.filasVisibles} loading={loading || guardando} error={error} onRetry={cargarPersonas} onEditar={(r) => setModal({ abierto: true, registro: r })} onEliminar={setConfirmacion} onVerDetalle={setDetalle} orden={{ key: tabla.orden.campo, dir: tabla.orden.direccion }} onSort={({ key }) => tabla.cambiarOrden(key)} />
+        <TablaPersonas filas={tabla.filasVisibles} loading={loading || guardando} error={error} onRetry={cargarPersonas} onEditar={puedeEditar ? (r) => setModal({ abierto: true, registro: r }) : undefined} onEliminar={puedeEliminar ? setConfirmacion : undefined} onVerDetalle={setDetalle} orden={{ key: tabla.orden.campo, dir: tabla.orden.direccion }} onSort={({ key }) => tabla.cambiarOrden(key)} />
         <Pagination page={tabla.pagina} total={tabla.total} pageSize={tabla.tamPagina} onChange={tabla.setPagina} onPageSizeChange={tabla.setTamPagina} />
       </div>
       <Modal abierto={modal.abierto} onClose={cerrarModal} titulo={modal.registro ? 'Editar persona' : 'Nueva persona'} descripcion="Los datos personales se ajustan a los catálogos de RRHH." size="lg">
@@ -71,7 +73,7 @@ export function PersonasPage({ onNavegar }) {
           <SalarioHistorial historial={[]} personaId={detalle?.id} moneda="VES" />
         </div>
       </Modal>
-      <ConfirmDialog abierto={Boolean(confirmacion)} titulo="¿Eliminar persona?" mensaje={`Se eliminará a "${nombreCompleto(confirmacion ?? {})}". Esta acción no se puede deshacer.`} textoConfirmar="Eliminar" variante="peligro" loading={guardando} onConfirmar={confirmarEliminacion} onCancelar={() => setConfirmacion(null)} />
+      <ConfirmDialog abierto={puedeEliminar && Boolean(confirmacion)} titulo="¿Eliminar persona?" mensaje={`Se eliminará a "${nombreCompleto(confirmacion ?? {})}". Esta acción no se puede deshacer.`} textoConfirmar="Eliminar" variante="peligro" loading={guardando} onConfirmar={confirmarEliminacion} onCancelar={() => setConfirmacion(null)} />
     </div>
   );
 }

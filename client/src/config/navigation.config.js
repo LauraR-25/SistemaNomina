@@ -7,7 +7,57 @@ export const ENTRADA_INICIO = {
   subitems: [],
 };
 
+export const ENTRADAS_PERFIL = [
+  {
+    id: 'mi-perfil',
+    opcionRequerida: null,
+    ruta: '/mi-perfil',
+    etiqueta: 'Mi perfil',
+    icono: 'user',
+    subitems: [],
+    orden: 10,
+  },
+  {
+    id: 'cambiar-clave',
+    opcionRequerida: null,
+    ruta: '/cambiar-clave',
+    etiqueta: 'Cambiar clave',
+    icono: 'key',
+    subitems: [],
+    orden: 11,
+  },
+];
+
 export const MODULOS_NAVEGACION = [
+  {
+    id: 'mis',
+    opcionRequerida: null,
+    ruta: '/mis',
+    etiqueta: 'Autoservicio',
+    icono: 'user',
+    subsistema: 'Autoservicio',
+    orden: 0,
+    subitems: [
+      {
+        id: 'recibos',
+        etiqueta: 'Mis recibos',
+        icono: 'receipt',
+        opcionRequerida: 'MIS_RECIBOS',
+      },
+      {
+        id: 'contrato',
+        etiqueta: 'Mi contrato',
+        icono: 'file-text',
+        opcionRequerida: 'MIS_DATOS',
+      },
+      {
+        id: 'prestamos',
+        etiqueta: 'Mis préstamos',
+        icono: 'wallet',
+        opcionRequerida: 'MIS_DATOS',
+      },
+    ],
+  },
   {
     id: 'catalogos',
     opcionRequerida: 'CATALOGOS',
@@ -30,6 +80,12 @@ export const MODULOS_NAVEGACION = [
       { id: 'personas', etiqueta: 'Personas', icono: 'users' },
       { id: 'cargos', etiqueta: 'Cargos', icono: 'briefcase' },
       { id: 'contratos', etiqueta: 'Contratos', icono: 'file-text' },
+      {
+        id: 'solicitudes-cuenta',
+        etiqueta: 'Solicitudes de cuenta',
+        icono: 'user',
+        opcionRequerida: 'SOLICITUDES_CUENTA',
+      },
     ],
   },
   {
@@ -86,6 +142,26 @@ export const INICIO = ENTRADA_INICIO;
 export const MODULOS = MODULOS_NAVEGACION;
 export const NAVEGACION = MODULOS_NAVEGACION;
 
+function filtrarSubitems(modulo, opcionesPorNombre) {
+  const subitems = Array.isArray(modulo.subitems) ? modulo.subitems : [];
+
+  return subitems
+    .filter(
+      (item) => !item.opcionRequerida || opcionesPorNombre.has(item.opcionRequerida)
+    )
+    .map((item) => {
+      const opcion = opcionesPorNombre.get(item.opcionRequerida);
+
+      if (!opcion) return item;
+
+      return {
+        ...item,
+        descripcion: opcion.descripcion || '',
+        orden: Number(opcion.orden) || 0,
+      };
+    });
+}
+
 export function obtenerMenuParaSesion(sesion) {
   const opciones = Array.isArray(sesion?.opciones)
     ? sesion.opciones.filter(Boolean)
@@ -98,26 +174,39 @@ export function obtenerMenuParaSesion(sesion) {
     }
   });
 
-  const modulosPermitidos = MODULOS_NAVEGACION.filter((modulo) =>
-    opcionesPorNombre.has(modulo.opcionRequerida)
-  ).map((modulo) => {
+  const modulosPermitidos = MODULOS_NAVEGACION.filter((modulo) => {
+    if (modulo.opcionRequerida) {
+      return opcionesPorNombre.has(modulo.opcionRequerida);
+    }
+    return filtrarSubitems(modulo, opcionesPorNombre).length > 0;
+  }).map((modulo) => {
     const opcion = opcionesPorNombre.get(modulo.opcionRequerida);
-    const orden = Number(opcion.orden);
+    const orden = Number(opcion?.orden ?? modulo.orden);
 
     return {
       ...modulo,
-      subsistema: opcion.subsistema || modulo.etiqueta,
-      descripcion: opcion.descripcion || '',
+      subitems: filtrarSubitems(modulo, opcionesPorNombre),
+      subsistema: opcion?.subsistema || modulo.subsistema || modulo.etiqueta,
+      descripcion: opcion?.descripcion || '',
       orden: Number.isFinite(orden) ? orden : 0,
     };
   });
 
+  const entradasPerfil = ENTRADAS_PERFIL.map((entrada) => ({
+    ...entrada,
+    subsistema: 'Autoservicio',
+    descripcion: '',
+  }));
+
   const menu = [
     { ...ENTRADA_INICIO, subsistema: 'General', descripcion: '', orden: -1 },
     ...modulosPermitidos,
+    ...entradasPerfil,
   ];
 
-  const haySubsistemas = opciones.some((opcion) => Boolean(opcion.subsistema));
+  const haySubsistemas =
+    opciones.some((opcion) => Boolean(opcion.subsistema)) ||
+    modulosPermitidos.some((modulo) => Boolean(modulo.subsistema));
 
   if (!haySubsistemas) return menu;
 
@@ -154,6 +243,7 @@ export function obtenerMenuParaSesion(sesion) {
 
 export default {
   ENTRADA_INICIO,
+  ENTRADAS_PERFIL,
   MODULOS_NAVEGACION,
   obtenerMenuParaSesion,
 };

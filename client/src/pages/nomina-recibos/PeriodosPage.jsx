@@ -4,6 +4,7 @@ import { PeriodoForm } from '../../components/nomina-recibos/PeriodoForm/index.j
 import { TablaPeriodos } from '../../components/nomina-recibos/TablaPeriodos/index.js';
 import { etiquetaPeriodo } from '../../components/nomina-recibos/nominaRecibos.helpers.js';
 import { Button, ConfirmDialog, Modal, PageHeader, Pagination, SearchInput, Select, StatusBadge, Toolbar } from '../../components/common/index.js';
+import { useAccionesPermitidas } from '../../hooks/auth-rbac/useAccionesPermitidas.js';
 import { useAuth } from '../../hooks/auth-rbac/useAuth.js';
 import { usePeriodos } from '../../hooks/nomina-recibos/usePeriodos.js';
 import { useNotificacion } from '../../hooks/ui/useNotificacion.js';
@@ -20,6 +21,12 @@ const FILTROS_ESTADO = [
 ];
 
 export function PeriodosPage({ onNavegar }) {
+  const {
+    crear: puedeCrear,
+    editar: puedeEditar,
+    anular: puedeAnular,
+    cambiarEstado: puedeCambiarEstado,
+  } = useAccionesPermitidas('nomina-periodos');
   const { notificar } = useNotificacion();
   const { empresa } = useAuth();
   const { periodos, loading, error, cargarPeriodos, crearPeriodo, actualizarPeriodo, anularPeriodo, cambiarEstadoPeriodo } = usePeriodos(empresa?.id);
@@ -89,7 +96,7 @@ export function PeriodosPage({ onNavegar }) {
         descripcion="Planifica, controla y da seguimiento a los períodos de pago."
         breadcrumbs={[{ label: 'Nómina', onClick: onNavegar ? () => onNavegar('/nomina') : undefined }, { label: 'Períodos' }]}
         badge={{ etiqueta: loading ? 'Cargando' : 'Datos reales', variante: 'info' }}
-        actions={<Button iconLeft="plus" onClick={abrirNuevo}>Nuevo período</Button>}
+        actions={puedeCrear ? <Button iconLeft="plus" onClick={abrirNuevo}>Nuevo período</Button> : undefined}
       />
 
       <Toolbar
@@ -104,9 +111,11 @@ export function PeriodosPage({ onNavegar }) {
           error={error}
           onRetry={cargarPeriodos}
           onVerDetalle={setDetalle}
-          onEditar={(periodo) => setModal({ abierto: true, registro: periodo })}
-          onAnular={setConfirmacion}
-          onCambiarEstado={cambiarEstado}
+          onEditar={puedeEditar
+            ? (periodo) => setModal({ abierto: true, registro: periodo })
+            : undefined}
+          onAnular={puedeAnular ? setConfirmacion : undefined}
+          onCambiarEstado={puedeCambiarEstado ? cambiarEstado : undefined}
           onVerPrenomina={irAPrenomina}
           onVerRecibos={irARecibos}
           orden={{ key: tabla.orden.campo, dir: tabla.orden.direccion }}
@@ -145,7 +154,7 @@ export function PeriodosPage({ onNavegar }) {
       </Modal>
 
       <ConfirmDialog
-        abierto={Boolean(confirmacion)}
+        abierto={puedeAnular && Boolean(confirmacion)}
         titulo="¿Anular período?"
         mensaje="El período quedará marcado como ANULADO y no podrá volver a estados activos."
         textoConfirmar="Anular"

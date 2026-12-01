@@ -23,6 +23,7 @@ export function TablaCuentasBancarias({
   onSort,
 }) {
   const registros = filas ?? datos;
+  const conAcciones = Boolean(onEditar || onEliminar);
 
   const columnas = [
     {
@@ -86,21 +87,26 @@ export function TablaCuentasBancarias({
       onRetry={onRetry}
       sort={orden}
       onSort={onSort}
-      rowActions={(fila) => [
-        {
-          id: `editar-${fila.id}`,
-          label: 'Editar',
-          icon: 'edit',
-          onClick: () => onEditar?.(fila),
-        },
-        {
-          id: `eliminar-${fila.id}`,
-          label: 'Eliminar',
-          icon: 'trash',
-          danger: true,
-          onClick: () => onEliminar?.(fila),
-        },
-      ]}
+      rowActions={
+        conAcciones
+          ? (fila) =>
+              [
+                onEditar && {
+                  id: `editar-${fila.id}`,
+                  label: 'Editar',
+                  icon: 'edit',
+                  onClick: () => onEditar(fila),
+                },
+                onEliminar && {
+                  id: `eliminar-${fila.id}`,
+                  label: 'Eliminar',
+                  icon: 'trash',
+                  danger: true,
+                  onClick: () => onEliminar(fila),
+                },
+              ].filter(Boolean)
+          : undefined
+      }
       emptyTitle="Sin cuentas bancarias"
       emptyMessage="Registra la primera cuenta bancaria para comenzar."
       ariaLabel="Listado de cuentas bancarias"

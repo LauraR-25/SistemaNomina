@@ -1,5 +1,13 @@
 import { evaluarAccesoRuta } from './ProtectedRoute.jsx';
 
+const rutaProtegida = (path, vista, opcionRequerida = null) => ({
+  path,
+  vista,
+  protegida: true,
+  requiereSeguridadNomina: true,
+  opcionRequerida,
+});
+
 export const RUTAS_APP = [
   {
     path: '/login',
@@ -13,66 +21,47 @@ export const RUTAS_APP = [
     protegida: true,
     requiereSeguridadNomina: false,
   },
-  {
-    path: '/cambiar-clave',
-    vista: 'CambiarClavePage',
-    protegida: true,
-    requiereSeguridadNomina: true,
-  },
-  {
-    path: '/mi-perfil',
-    vista: 'MiPerfilPage',
-    protegida: true,
-    requiereSeguridadNomina: true,
-  },
-  {
-    path: '/inicio',
-    vista: 'DashboardPage',
-    protegida: true,
-    requiereSeguridadNomina: true,
-  },
-  {
-    path: '/catalogos',
-    vista: 'CatalogosPage',
-    protegida: true,
-    requiereSeguridadNomina: true,
-    opcionRequerida: 'CATALOGOS',
-  },
-  {
-    path: '/rrhh',
-    vista: 'RrhhPage',
-    protegida: true,
-    requiereSeguridadNomina: true,
-    opcionRequerida: 'RRHH',
-  },
-  {
-    path: '/conceptos',
-    vista: 'ConceptosPage',
-    protegida: true,
-    requiereSeguridadNomina: true,
-    opcionRequerida: 'CONCEPTOS',
-  },
-  {
-    path: '/nomina',
-    vista: 'NominaPage',
-    protegida: true,
-    requiereSeguridadNomina: true,
-    opcionRequerida: 'NOMINA',
-  },
-  {
-    path: '/seguridad',
-    vista: 'SeguridadPage',
-    protegida: true,
-    requiereSeguridadNomina: true,
-    opcionRequerida: 'SEGURIDAD',
-  },
-  {
-    path: '/prestamos',
-    vista: 'PrestamosPage',
-    protegida: true,
-    requiereSeguridadNomina: true,
-    opcionRequerida: 'PRESTAMOS',
-  },
+  rutaProtegida('/cambiar-clave', 'CambiarClavePage'),
+  rutaProtegida('/mi-perfil', 'MiPerfilPage'),
+  rutaProtegida('/acceso-denegado', 'AccesoDenegadoPage'),
+  rutaProtegida('/inicio', 'DashboardPage'),
+  rutaProtegida('/catalogos', 'CatalogosPage', 'CATALOGOS'),
+  rutaProtegida('/catalogos/empresas', 'EmpresasPage', 'CATALOGOS'),
+  rutaProtegida('/catalogos/bancos', 'BancosPage', 'CATALOGOS'),
+  rutaProtegida(
+    '/catalogos/cuentas-bancarias',
+    'CuentasBancariasPage',
+    'CATALOGOS'
+  ),
+  rutaProtegida('/rrhh', 'RrhhPage', 'RRHH'),
+  rutaProtegida('/rrhh/personas', 'PersonasPage', 'RRHH'),
+  rutaProtegida('/rrhh/cargos', 'CargosPage', 'RRHH'),
+  rutaProtegida('/rrhh/contratos', 'ContratosPage', 'RRHH'),
+  rutaProtegida(
+    '/rrhh/solicitudes-cuenta',
+    'SolicitudesCuentaPage',
+    'SOLICITUDES_CUENTA'
+  ),
+  rutaProtegida('/conceptos', 'ConceptosPage', 'CONCEPTOS'),
+  rutaProtegida('/conceptos/conceptos', 'ConceptosPage', 'CONCEPTOS'),
+  rutaProtegida('/conceptos/novedades', 'NovedadesPage', 'CONCEPTOS'),
+  rutaProtegida('/conceptos/registro-horas', 'RegistroHorasPage', 'CONCEPTOS'),
+  rutaProtegida('/conceptos/aportes-ley', 'AportesLeyPage', 'CONCEPTOS'),
+  rutaProtegida('/nomina', 'NominaPage', 'NOMINA'),
+  rutaProtegida('/nomina/periodos', 'PeriodosPage', 'NOMINA'),
+  rutaProtegida('/nomina/prenomina', 'PrenominaPage', 'NOMINA'),
+  rutaProtegida('/nomina/recibos', 'RecibosPage', 'NOMINA'),
+  rutaProtegida('/prestamos', 'PrestamosPage', 'PRESTAMOS'),
+  rutaProtegida('/prestamos/prestamos', 'PrestamosPage', 'PRESTAMOS'),
+  rutaProtegida('/prestamos/cuotas', 'CuotasPrestamoPage', 'PRESTAMOS'),
+  rutaProtegida('/seguridad', 'SeguridadPage', 'SEGURIDAD'),
+  rutaProtegida('/seguridad/usuarios', 'UsuariosPage', 'SEGURIDAD'),
+  rutaProtegida('/seguridad/perfiles', 'PerfilesPage', 'SEGURIDAD'),
+  rutaProtegida('/seguridad/permisos', 'PermisosPage', 'SEGURIDAD'),
+  rutaProtegida('/mis', 'MisPage', 'MIS_DATOS'),
+  rutaProtegida('/mis/recibos', 'MisRecibosPage', 'MIS_RECIBOS'),
+  rutaProtegida('/mis/contrato', 'MiContratoPage', 'MIS_DATOS'),
+  rutaProtegida('/mis/prestamos', 'MisPrestamosPage', 'MIS_DATOS'),
 ];
 
 export function resolverRuta({

@@ -13,6 +13,7 @@ import {
   Select,
   Toolbar,
 } from '../../components/common/index.js';
+import { useAccionesPermitidas } from '../../hooks/auth-rbac/useAccionesPermitidas.js';
 import { useAuth } from '../../hooks/auth-rbac/useAuth.js';
 import { usePeriodos } from '../../hooks/nomina-recibos/usePeriodos.js';
 import { useRecibos } from '../../hooks/nomina-recibos/useRecibos.js';
@@ -34,6 +35,8 @@ const METODOS_PAGO = [
 ];
 
 export function RecibosPage({ onNavegar }) {
+  const { ver: puedeVer, pagar: puedePagar } =
+    useAccionesPermitidas('nomina-recibos');
   const { notificar } = useNotificacion();
   const { empresa } = useAuth();
   const { periodos, cargarPeriodos } = usePeriodos(empresa?.id);
@@ -132,8 +135,8 @@ export function RecibosPage({ onNavegar }) {
               loading={loading}
               error={error}
               onRetry={() => cargarRecibos({ periodoId: periodoActivo?.id, estado: filtroEstado })}
-              onVer={(recibo) => obtenerRecibo(recibo.id)}
-              onPagar={abrirPago}
+              onVer={puedeVer ? (recibo) => obtenerRecibo(recibo.id) : undefined}
+              onPagar={puedePagar ? abrirPago : undefined}
               orden={{ key: tabla.orden.campo, dir: tabla.orden.direccion }}
               onSort={({ key }) => tabla.cambiarOrden(key)}
             />
@@ -148,7 +151,7 @@ export function RecibosPage({ onNavegar }) {
         )}
       </Modal>
 
-      <Modal abierto={Boolean(pago)} onClose={() => setPago(null)} titulo="Registrar pago" descripcion="Indica el método y la referencia del pago." size="sm">
+      <Modal abierto={puedePagar && Boolean(pago)} onClose={() => setPago(null)} titulo="Registrar pago" descripcion="Indica el método y la referencia del pago." size="sm">
         {pago && (
           <div className={styles.formularioPago}>
             <Select

@@ -2,6 +2,7 @@
 import { TablaUsuarios } from '../../components/auth-rbac/TablaUsuarios/index.js';
 import { UsuarioForm } from '../../components/auth-rbac/UsuarioForm/index.js';
 import { Modal, PageHeader, Pagination, SearchInput, Select, Toolbar } from '../../components/common/index.js';
+import { useAccionesPermitidas } from '../../hooks/auth-rbac/useAccionesPermitidas.js';
 import { useAuth } from '../../hooks/auth-rbac/useAuth.js';
 import { useSeguridad } from '../../hooks/auth-rbac/useSeguridad.js';
 import { usePersonas } from '../../hooks/rrhh-contratos/usePersonas.js';
@@ -15,6 +16,13 @@ const FILTROS_ESTADO = [
 ];
 
 export function UsuariosPage({ onNavegar }) {
+  const {
+    crear: puedeCrear,
+    editar: puedeEditar,
+    cambiarEstado: puedeCambiarEstado,
+    restablecerClave: puedeRestablecerClave,
+    bloquear: puedeBloquear,
+  } = useAccionesPermitidas('seguridad-usuarios');
   const { notificar } = useNotificacion();
   const { empresa } = useAuth();
   const { personas, cargarPersonas } = usePersonas(empresa?.id);
@@ -100,7 +108,9 @@ export function UsuariosPage({ onNavegar }) {
       <Toolbar
         search={<SearchInput value={texto} onValueChange={setTexto} placeholder="Buscar por usuario, persona o perfil" ariaLabel="Buscar usuarios" />}
         filters={<Select size="sm" value={estado} onChange={(evento) => setEstado(evento.target.value)} options={FILTROS_ESTADO} placeholder="Todos los estados" aria-label="Filtrar usuarios por estado" />}
-        onCreate={() => setUsuarioEditado({ id: null, datos: {} })}
+        onCreate={puedeCrear
+          ? () => setUsuarioEditado({ id: null, datos: {} })
+          : undefined}
         createLabel="Nuevo usuario"
       />
       <div className={styles.contenido}>
@@ -108,10 +118,14 @@ export function UsuariosPage({ onNavegar }) {
           datos={tabla.filasVisibles}
           personas={personas}
           perfiles={perfiles}
-          onEditar={(usuario) => setUsuarioEditado({ id: usuario.id, datos: usuario })}
-          onCambiarEstado={cambiarEstado}
-          onRestablecerClave={restablecerClave}
-          onCambiarBloqueo={alternarBloqueo}
+          onEditar={puedeEditar
+            ? (usuario) => setUsuarioEditado({ id: usuario.id, datos: usuario })
+            : undefined}
+          onCambiarEstado={puedeCambiarEstado ? cambiarEstado : undefined}
+          onRestablecerClave={puedeRestablecerClave
+            ? restablecerClave
+            : undefined}
+          onCambiarBloqueo={puedeBloquear ? alternarBloqueo : undefined}
           loading={loading}
           error={error}
           onRetry={cargarUsuarios}
@@ -120,7 +134,7 @@ export function UsuariosPage({ onNavegar }) {
         />
         <Pagination page={tabla.pagina} total={tabla.total} pageSize={tabla.tamPagina} onChange={tabla.setPagina} onPageSizeChange={tabla.setTamPagina} />
       </div>
-      <Modal abierto={Boolean(usuarioEditado)} onClose={() => setUsuarioEditado(null)} titulo={usuarioEditado?.id ? 'Editar usuario' : 'Nuevo usuario'} descripcion="La contraseña inicial solo se solicita al crear el usuario." size="lg">
+      <Modal abierto={Boolean(usuarioEditado) && (usuarioEditado?.id ? puedeEditar : puedeCrear)} onClose={() => setUsuarioEditado(null)} titulo={usuarioEditado?.id ? 'Editar usuario' : 'Nuevo usuario'} descripcion="La contraseña inicial solo se solicita al crear el usuario." size="lg">
         {usuarioEditado && (
           <UsuarioForm
             initialData={usuarioEditado.datos}

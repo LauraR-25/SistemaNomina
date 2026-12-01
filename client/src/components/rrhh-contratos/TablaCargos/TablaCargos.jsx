@@ -13,6 +13,7 @@ export function TablaCargos({
   onSort,
 }) {
   const registros = filas ?? datos;
+  const conAcciones = Boolean(onEditar || onEliminar);
 
   const columnas = [
     {
@@ -44,22 +45,25 @@ export function TablaCargos({
       onRetry={onRetry}
       sort={orden}
       onSort={onSort}
-      rowActions={(fila) =>
-        [
-          onEditar && {
-            id: `editar-${fila.id}`,
-            label: 'Editar',
-            icon: 'edit',
-            onClick: () => onEditar(fila),
-          },
-          onEliminar && {
-            id: `eliminar-${fila.id}`,
-            label: 'Eliminar',
-            icon: 'trash',
-            danger: true,
-            onClick: () => onEliminar(fila),
-          },
-        ].filter(Boolean)
+      rowActions={
+        conAcciones
+          ? (fila) =>
+              [
+                onEditar && {
+                  id: `editar-${fila.id}`,
+                  label: 'Editar',
+                  icon: 'edit',
+                  onClick: () => onEditar(fila),
+                },
+                onEliminar && {
+                  id: `eliminar-${fila.id}`,
+                  label: 'Eliminar',
+                  icon: 'trash',
+                  danger: true,
+                  onClick: () => onEliminar(fila),
+                },
+              ].filter(Boolean)
+          : undefined
       }
       emptyTitle="Sin cargos registrados"
       emptyMessage="Crea el primer cargo para asociarlo a los contratos."

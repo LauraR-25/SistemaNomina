@@ -2,12 +2,19 @@
 import { PerfilForm } from '../../components/auth-rbac/PerfilForm/index.js';
 import { TablaPerfiles } from '../../components/auth-rbac/TablaPerfiles/index.js';
 import { Modal, PageHeader, Pagination, SearchInput, Toolbar } from '../../components/common/index.js';
+import { useAccionesPermitidas } from '../../hooks/auth-rbac/useAccionesPermitidas.js';
 import { useSeguridad } from '../../hooks/auth-rbac/useSeguridad.js';
 import { useNotificacion } from '../../hooks/ui/useNotificacion.js';
 import { useTablaControles } from '../../hooks/ui/useTablaControles.js';
 import styles from './PerfilesPage.module.css';
 
 export function PerfilesPage({ onNavegar }) {
+  const {
+    crear: puedeCrear,
+    editar: puedeEditar,
+    eliminar: puedeEliminar,
+    cambiarEstado: puedeCambiarEstado,
+  } = useAccionesPermitidas('seguridad-perfiles');
   const { notificar } = useNotificacion();
   const { perfiles, loading, error, cargarPerfiles, crearPerfil, actualizarPerfil, eliminarPerfil } = useSeguridad();
   const [texto, setTexto] = useState('');
@@ -60,15 +67,19 @@ export function PerfilesPage({ onNavegar }) {
       />
       <Toolbar
         search={<SearchInput value={texto} onValueChange={setTexto} placeholder="Buscar por nombre o descripción" ariaLabel="Buscar perfiles" />}
-        onCreate={() => setPerfilEditado({ id: null, datos: {} })}
+        onCreate={puedeCrear
+          ? () => setPerfilEditado({ id: null, datos: {} })
+          : undefined}
         createLabel="Nuevo perfil"
       />
       <div className={styles.contenido}>
         <TablaPerfiles
           datos={tabla.filasVisibles}
-          onEditar={(perfil) => setPerfilEditado({ id: perfil.id, datos: perfil })}
-          onCambiarEstado={cambiarEstado}
-          onEliminar={confirmarEliminacion}
+          onEditar={puedeEditar
+            ? (perfil) => setPerfilEditado({ id: perfil.id, datos: perfil })
+            : undefined}
+          onCambiarEstado={puedeCambiarEstado ? cambiarEstado : undefined}
+          onEliminar={puedeEliminar ? confirmarEliminacion : undefined}
           loading={loading}
           error={error}
           onRetry={cargarPerfiles}

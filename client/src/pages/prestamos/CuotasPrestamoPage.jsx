@@ -15,6 +15,7 @@ import {
   SummaryBar,
   Toolbar,
 } from '../../components/common/index.js';
+import { useAccionesPermitidas } from '../../hooks/auth-rbac/useAccionesPermitidas.js';
 import { useAuth } from '../../hooks/auth-rbac/useAuth.js';
 import { useCuotasPrestamo } from '../../hooks/prestamos/useCuotasPrestamo.js';
 import { usePrestamos } from '../../hooks/prestamos/usePrestamos.js';
@@ -30,6 +31,11 @@ const FILTROS_ESTADO = [
 ];
 
 export function CuotasPrestamoPage({ onNavegar }) {
+  const {
+    editar: puedeEditar,
+    descontar: puedeDescontar,
+    condonar: puedeCondonar,
+  } = useAccionesPermitidas('prestamos-cuotas');
   const { notificar } = useNotificacion();
   const { empresa } = useAuth();
   const { prestamos, loading: cargandoPrestamos, error: errorPrestamos, cargarPrestamos } =
@@ -137,6 +143,27 @@ export function CuotasPrestamoPage({ onNavegar }) {
     }
   }
 
+  async function descontarCuota(cuota) {
+    try {
+      await actualizarCuota(
+        cuota.id,
+        { estado: 'DESCONTADA' },
+        prestamoIdValido
+      );
+      notificar({
+        tipo: 'success',
+        titulo: 'Cuota descontada',
+        mensaje: 'La cuota se marcó como descontada.',
+      });
+    } catch (err) {
+      notificar({
+        tipo: 'error',
+        titulo: 'No se pudo actualizar',
+        mensaje: err.message || 'Intenta nuevamente.',
+      });
+    }
+  }
+
   const opcionesPrestamos = prestamos.map((prestamo) => ({
     value: String(prestamo.id),
     label: `Préstamo #${String(prestamo.id).slice(0, 8)} · ${prestamo.persona?.primer_nombre ?? ''} ${
@@ -213,8 +240,9 @@ export function CuotasPrestamoPage({ onNavegar }) {
           loading={cargandoCuotas}
           error={errorCuotas || errorPrestamos}
           onRetry={() => cargarCuotas(prestamoIdValido)}
-          onEditar={abrirEditar}
-          onCondonar={setConfirmacion}
+          onEditar={puedeEditar ? abrirEditar : undefined}
+          onDescontar={puedeDescontar ? descontarCuota : undefined}
+          onCondonar={puedeCondonar ? setConfirmacion : undefined}
           orden={{ key: tabla.orden.campo, dir: tabla.orden.direccion }}
           onSort={({ key }) => tabla.cambiarOrden(key)}
         />
@@ -275,7 +303,7 @@ export function CuotasPrestamoPage({ onNavegar }) {
       </Modal>
 
       <ConfirmDialog
-        abierto={Boolean(confirmacion)}
+        abierto={puedeCondonar && Boolean(confirmacion)}
         titulo="¿Condonar cuota?"
         mensaje="La cuota se marcará como condonada en la base de datos."
         textoConfirmar="Condonar"

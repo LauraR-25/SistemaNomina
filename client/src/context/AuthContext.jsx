@@ -34,6 +34,8 @@ export function AuthProvider({ children }) {
   const [seguridadNominaAceptada, setSeguridadNominaAceptada] = useState(false);
   const [notificacion, setNotificacion] = useState(null);
   const [loading, setLoading] = useState(false);
+  const [renovandoSesion, setRenovandoSesion] = useState(false);
+  const [accesoDenegado, setAccesoDenegado] = useState(null);
   const refrescoInicial = useRef(false);
 
   useLayoutEffect(() => {
@@ -48,9 +50,24 @@ export function AuthProvider({ children }) {
       onSesionExpirada: () => {
         setSesion(null);
         setSeguridadNominaAceptada(false);
+        setAccesoDenegado(null);
         setNotificacion({
           tipo: 'error',
           mensaje: 'Tu sesión expiró. Inicia sesión nuevamente.',
+        });
+      },
+      onRenovacionIniciada: () => {
+        setRenovandoSesion(true);
+      },
+      onRenovacionFinalizada: () => {
+        setRenovandoSesion(false);
+      },
+      onAccesoDenegado: (detalle) => {
+        setAccesoDenegado({
+          code: detalle?.code ?? null,
+          mensaje:
+            detalle?.mensaje ||
+            'No tienes permiso para realizar esta acción. Si crees que es un error, contacta al administrador.',
         });
       },
     });
@@ -68,6 +85,10 @@ export function AuthProvider({ children }) {
       if (!sesionRenovada) {
         setSesion(null);
         setSeguridadNominaAceptada(false);
+        setNotificacion({
+          tipo: 'error',
+          mensaje: 'La sesión guardada expiró o ya no pudo renovarse. Inicia sesión nuevamente.',
+        });
       }
     });
 
@@ -93,6 +114,7 @@ export function AuthProvider({ children }) {
   async function iniciarSesion({ username, password, empresa }) {
     setLoading(true);
     setNotificacion(null);
+    setAccesoDenegado(null);
 
     try {
       const resultado = await enviarLogin({ username, password, empresa });
@@ -161,6 +183,12 @@ export function AuthProvider({ children }) {
     }
   }
 
+  async function refrescarSesion() {
+    const sesionNueva = await renovarSesionApi();
+    if (sesionNueva) setSesion(sesionNueva);
+    return sesionNueva;
+  }
+
   function cerrarSesion() {
     void peticionApi('/auth/logout', {
       method: 'POST',
@@ -168,8 +196,13 @@ export function AuthProvider({ children }) {
     }).catch(() => {});
     setSesion(null);
     setSeguridadNominaAceptada(false);
+    setAccesoDenegado(null);
     setNotificacion(null);
     localStorage.removeItem(STORAGE_KEY);
+  }
+
+  function limpiarAccesoDenegado() {
+    setAccesoDenegado(null);
   }
 
   function tienePerfil(nombrePerfil) {
@@ -191,13 +224,18 @@ export function AuthProvider({ children }) {
         empresa: sesion?.empresa || null,
         perfiles: sesion?.perfiles || [],
         opciones: sesion?.opciones || [],
+        metodos: sesion?.metodos || [],
         seguridadNominaAceptada,
         notificacion,
         loading,
+        renovandoSesion,
+        accesoDenegado,
         iniciarSesion,
         aceptarSeguridadNomina,
         cambiarClave,
+        refrescarSesion,
         cerrarSesion,
+        limpiarAccesoDenegado,
         tienePerfil,
         tieneOpcion,
       },

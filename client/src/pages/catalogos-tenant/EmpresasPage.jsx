@@ -11,6 +11,7 @@ import {
   Select,
   Toolbar,
 } from '../../components/common/index.js';
+import { useAccionesPermitidas } from '../../hooks/auth-rbac/useAccionesPermitidas.js';
 import { useCatalogos } from '../../hooks/catalogos-tenant/useCatalogos.js';
 import { useNotificacion } from '../../hooks/ui/useNotificacion.js';
 import { useTablaControles } from '../../hooks/ui/useTablaControles.js';
@@ -28,6 +29,7 @@ const MONEDAS = [
 ];
 
 export function EmpresasPage({ onNavegar }) {
+  const { crear: puedeCrear, editar: puedeEditar, eliminar: puedeEliminar } = useAccionesPermitidas('catalogos-empresas');
   const { notificar } = useNotificacion();
   const {
     paises,
@@ -124,9 +126,11 @@ export function EmpresasPage({ onNavegar }) {
         ]}
         badge={{ etiqueta: `${registros.length} registros`, variante: 'neutral' }}
         actions={
-          <Button iconLeft="plus" onClick={abrirNuevo}>
-            Nueva empresa
-          </Button>
+          puedeCrear ? (
+            <Button iconLeft="plus" onClick={abrirNuevo}>
+              Nueva empresa
+            </Button>
+          ) : undefined
         }
       />
 
@@ -157,8 +161,8 @@ export function EmpresasPage({ onNavegar }) {
           loading={cargandoCatalogos || guardando}
           error={errorCatalogos}
           onRetry={recargar}
-          onEditar={abrirEditar}
-          onEliminar={setConfirmacion}
+          onEditar={puedeEditar ? abrirEditar : undefined}
+          onEliminar={puedeEliminar ? setConfirmacion : undefined}
           orden={{ key: tabla.orden.campo, dir: tabla.orden.direccion }}
           onSort={({ key }) => tabla.cambiarOrden(key)}
         />
@@ -201,7 +205,7 @@ export function EmpresasPage({ onNavegar }) {
       </Modal>
 
       <ConfirmDialog
-        abierto={Boolean(confirmacion)}
+        abierto={puedeEliminar && Boolean(confirmacion)}
         titulo="¿Eliminar empresa?"
         mensaje={`Se eliminará "${confirmacion?.razon_social ?? ''}". Esta acción no se puede deshacer.`}
         textoConfirmar="Eliminar"

@@ -5,7 +5,20 @@ import {
   obtenerMiPerfil,
   renovarSesion,
 } from '../services/auth-rbac.service.js';
-import { validarCambioClave, validarLogin } from '../validators/auth-rbac.validator.js';
+import {
+  confirmarCorreoCuenta,
+  restablecerConToken,
+  solicitarCuenta,
+  solicitarRestablecimiento,
+} from '../services/account-access.service.js';
+import {
+  validarCambioClave,
+  validarLogin,
+  validarRestablecimientoClave,
+  validarSolicitudCuenta,
+  validarSolicitudRestablecimiento,
+  validarVerificacionCorreoCuenta,
+} from '../validators/auth-rbac.validator.js';
 import { NOMBRE_COOKIE } from '../services/refresh-token.service.js';
 import {
   opcionesCookieBase,
@@ -158,6 +171,84 @@ export async function getMiPerfil(req, res, next) {
   try {
     const data = await obtenerMiPerfil(req.usuario.id);
     res.json({ ok: true, data });
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function postSolicitudRestablecimiento(req, res, next) {
+  const validacion = validarSolicitudRestablecimiento(req.body);
+  if (!validacion.valido) {
+    return res.status(400).json({
+      ok: false,
+      message: validacion.errores[0],
+      errores: validacion.errores,
+    });
+  }
+
+  try {
+    const data = await solicitarRestablecimiento({
+      ...validacion.datos,
+      ip: req.ip || null,
+    });
+    return res.status(200).json({ ok: true, ...data });
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function postRestablecimientoClave(req, res, next) {
+  const validacion = validarRestablecimientoClave(req.body);
+  if (!validacion.valido) {
+    return res.status(400).json({
+      ok: false,
+      message: validacion.errores[0],
+      errores: validacion.errores,
+    });
+  }
+
+  try {
+    const data = await restablecerConToken(validacion.datos);
+    return res.status(200).json({ ok: true, ...data });
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function postSolicitudCuenta(req, res, next) {
+  const validacion = validarSolicitudCuenta(req.body);
+  if (!validacion.valido) {
+    return res.status(400).json({
+      ok: false,
+      message: validacion.errores[0],
+      errores: validacion.errores,
+    });
+  }
+
+  try {
+    const data = await solicitarCuenta({
+      ...validacion.datos,
+      ip: req.ip || null,
+    });
+    return res.status(202).json({ ok: true, ...data });
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function postVerificacionCorreoCuenta(req, res, next) {
+  const validacion = validarVerificacionCorreoCuenta(req.body);
+  if (!validacion.valido) {
+    return res.status(400).json({
+      ok: false,
+      message: validacion.errores[0],
+      errores: validacion.errores,
+    });
+  }
+
+  try {
+    const data = await confirmarCorreoCuenta(validacion.datos);
+    return res.status(200).json({ ok: true, ...data });
   } catch (err) {
     next(err);
   }

@@ -11,6 +11,7 @@ import {
   Select,
   Toolbar,
 } from '../../components/common/index.js';
+import { useAccionesPermitidas } from '../../hooks/auth-rbac/useAccionesPermitidas.js';
 import { useAuth } from '../../hooks/auth-rbac/useAuth.js';
 import { useConceptos } from '../../hooks/conceptos-novedades-ley/useConceptos.js';
 import { usePrestamos } from '../../hooks/prestamos/usePrestamos.js';
@@ -27,9 +28,14 @@ const FILTROS_ESTADO = [
 ];
 
 export function PrestamosPage({ onNavegar }) {
+  const {
+    crear: puedeCrear,
+    eliminar: puedeAnular,
+    aprobar: puedeAprobar,
+  } = useAccionesPermitidas('prestamos-prestamos');
   const { notificar } = useNotificacion();
   const { empresa } = useAuth();
-  const { prestamos, loading, error, cargarPrestamos, crearPrestamo, anularPrestamo } =
+  const { prestamos, loading, error, cargarPrestamos, crearPrestamo, anularPrestamo, aprobarPrestamo } =
     usePrestamos(empresa?.id);
   const { contratos, cargarContratos } = useContratos({ empresaId: empresa?.id });
   const { conceptos, cargarConceptos } = useConceptos(empresa?.id);
@@ -97,6 +103,23 @@ export function PrestamosPage({ onNavegar }) {
     }
   }
 
+  async function confirmarAprobacion(prestamo) {
+    try {
+      await aprobarPrestamo(prestamo.id);
+      notificar({
+        tipo: 'success',
+        titulo: 'Préstamo aprobado',
+        mensaje: 'El préstamo pasó a estado activo.',
+      });
+    } catch (err) {
+      notificar({
+        tipo: 'error',
+        titulo: 'No se pudo aprobar',
+        mensaje: err.message || 'Intenta nuevamente.',
+      });
+    }
+  }
+
   function verCuotas(prestamo) {
     sessionStorage.setItem('prestamoActivoId', String(prestamo.id));
     onNavegar?.({ ruta: '/prestamos', subruta: 'cuotas' });
@@ -115,11 +138,11 @@ export function PrestamosPage({ onNavegar }) {
           { label: 'Préstamos' },
         ]}
         badge={{ etiqueta: `${registros.length} registros`, variante: 'neutral' }}
-        actions={
-          <Button iconLeft="plus" onClick={abrirNuevo}>
-            Nuevo préstamo
-          </Button>
-        }
+        actions={puedeCrear ? (
+            <Button iconLeft="plus" onClick={abrirNuevo}>
+              Nuevo préstamo
+            </Button>
+          ) : undefined}
       />
 
       <Toolbar
@@ -150,7 +173,8 @@ export function PrestamosPage({ onNavegar }) {
           loading={loading}
           error={error}
           onRetry={cargarPrestamos}
-          onEliminar={setConfirmacion}
+          onEliminar={puedeAnular ? setConfirmacion : undefined}
+          onAprobar={puedeAprobar ? confirmarAprobacion : undefined}
           onVerCuotas={verCuotas}
           orden={{ key: tabla.orden.campo, dir: tabla.orden.direccion }}
           onSort={({ key }) => tabla.cambiarOrden(key)}
@@ -184,7 +208,7 @@ export function PrestamosPage({ onNavegar }) {
       </Modal>
 
       <ConfirmDialog
-        abierto={Boolean(confirmacion)}
+        abierto={puedeAnular && Boolean(confirmacion)}
         titulo="¿Anular préstamo?"
         mensaje="El préstamo se marcará como anulado en la base de datos."
         textoConfirmar="Anular"

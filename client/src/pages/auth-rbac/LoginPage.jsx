@@ -1,15 +1,30 @@
 import { useEffect, useRef, useState } from 'react';
 import { LoginForm } from '../../components/auth-rbac/LoginForm/index.js';
+import { Alert } from '../../components/common/feedback/Alert/index.js';
 import { Loader } from '../../components/common/feedback/Loader/index.js';
 import { AuthLayout } from '../../layouts/AuthLayout.jsx';
 import { useAuth } from '../../hooks/auth-rbac/useAuth.js';
+import { CuentaAccesoForm } from './CuentaAccesoForm.jsx';
 import { resolverNotificacionLogin } from './loginPage.model.js';
+import { verificarCorreoCuenta } from '../../services/cuenta-publica.service.js';
 import styles from './LoginPage.module.css';
 
 export function LoginPage({ onContinuar }) {
-  const { iniciarSesion, loading, notificacion } = useAuth();
+  const { iniciarSesion, cerrarSesion, loading, notificacion } = useAuth();
   const temporizador = useRef(null);
+  const verificacionIniciada = useRef(false);
+  const tokenVerificar = useRef(
+    new URLSearchParams(window.location.search).get('verificar-cuenta') || ''
+  );
+  const [estadoVerificacion, setEstadoVerificacion] = useState(
+    tokenVerificar.current ? { cargando: true } : null
+  );
   const [estadoLogin, setEstadoLogin] = useState(null);
+  const [tokenRestablecer, setTokenRestablecer] = useState(
+    () => new URLSearchParams(window.location.search).get('restablecer') || ''
+  );
+  const [vista, setVista] = useState(tokenRestablecer ? 'restablecer' : 'login');
+  const [mensajeFinal, setMensajeFinal] = useState('');
 
   useEffect(
     () => () => {
@@ -19,6 +34,25 @@ export function LoginPage({ onContinuar }) {
     },
     []
   );
+
+  useEffect(() => {
+    const token = tokenVerificar.current;
+    if (!token || verificacionIniciada.current) return;
+    verificacionIniciada.current = true;
+    window.history.replaceState({}, '', window.location.pathname);
+
+    verificarCorreoCuenta({ token })
+      .then((resultado) => setEstadoVerificacion({
+        cargando: false,
+        ok: resultado.ok,
+        mensaje: resultado.message,
+      }))
+      .catch(() => setEstadoVerificacion({
+        cargando: false,
+        ok: false,
+        mensaje: 'No fue posible verificar el correo. Inténtalo nuevamente.',
+      }));
+  }, []);
 
   async function manejarEnvio(credenciales) {
     if (temporizador.current) {
@@ -39,17 +73,86 @@ export function LoginPage({ onContinuar }) {
     estadoLogin?.status
   );
 
+  function terminarRestablecimiento(mensaje) {
+    window.history.replaceState({}, '', window.location.pathname);
+    setTokenRestablecer('');
+    setMensajeFinal(mensaje);
+    setVista('login');
+    cerrarSesion();
+  }
+
   return (
     <AuthLayout>
       <div className={styles.pagina}>
-        <LoginForm
-          onSubmit={manejarEnvio}
-          loading={loading}
-          notificacion={notificacionVisible}
-        />
+        {estadoVerificacion && (
+          <Alert
+            variant={estadoVerificacion.cargando
+              ? 'info'
+              : estadoVerificacion.ok
+                ? 'success'
+                : 'error'}
+            titulo={estadoVerificacion.cargando
+              ? 'Verificando correo'
+              : estadoVerificacion.ok
+                ? 'Correo verificado'
+                : 'No se pudo verificar'}
+            descripcion={estadoVerificacion.cargando
+              ? 'Estamos validando el enlace de un solo uso.'
+              : estadoVerificacion.mensaje}
+          />
+        )}
+        {vista === 'login' ? (
+          <>
+            {mensajeFinal && (
+              <Alert
+                variant="success"
+                titulo="Contraseña actualizada"
+                descripcion={mensajeFinal}
+              />
+            )}
+            <LoginForm
+              onSubmit={manejarEnvio}
+              loading={loading}
+              notificacion={notificacionVisible}
+            />
+            <div className={styles.acciones}>
+              <button
+                type="button"
+                className={styles.enlace}
+                onClick={() => {
+                  setMensajeFinal('');
+                  setVista('recuperar');
+                }}
+              >
+                Olvidé mi contraseña
+              </button>
+              <button
+                type="button"
+                className={styles.enlace}
+                onClick={() => {
+                  setMensajeFinal('');
+                  setVista('registrar');
+                }}
+              >
+                Crear una cuenta
+              </button>
+            </div>
+          </>
+        ) : (
+          <CuentaAccesoForm
+            vista={vista}
+            token={tokenRestablecer}
+            onVolverLogin={() => {
+              setTokenRestablecer('');
+              window.history.replaceState({}, '', window.location.pathname);
+              setVista('login');
+            }}
+            onRestablecida={terminarRestablecimiento}
+          />
+        )}
 
         <p className={styles.contacto}>
-          ¿Problemas para acceder? Contacta al administrador
+          ¿Problemas para acceder? Contacta a Recursos Humanos o al administrador.
         </p>
       </div>
 

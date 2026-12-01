@@ -36,6 +36,7 @@ export function TablaAsignacionesConcepto({
   onSort,
 }) {
   const registros = filas ?? datos;
+  const conAcciones = Boolean(onEditar || onTerminar);
 
   const columnas = [
     {
@@ -104,23 +105,26 @@ export function TablaAsignacionesConcepto({
       onRetry={onRetry}
       sort={orden}
       onSort={onSort}
-      rowActions={(fila) =>
-        [
-          onEditar && {
-            id: `editar-${fila.id}`,
-            label: 'Editar',
-            icon: 'edit',
-            onClick: () => onEditar(fila),
-          },
-          onTerminar &&
-            fila.activo !== false && {
-              id: `terminar-${fila.id}`,
-              label: 'Terminar',
-              icon: 'clock',
-              danger: true,
-              onClick: () => onTerminar(fila),
-            },
-        ].filter(Boolean)
+      rowActions={
+        conAcciones
+          ? (fila) =>
+              [
+                onEditar && {
+                  id: `editar-${fila.id}`,
+                  label: 'Editar',
+                  icon: 'edit',
+                  onClick: () => onEditar(fila),
+                },
+                onTerminar &&
+                  fila.activo !== false && {
+                    id: `terminar-${fila.id}`,
+                    label: 'Terminar',
+                    icon: 'clock',
+                    danger: true,
+                    onClick: () => onTerminar(fila),
+                  },
+              ].filter(Boolean)
+          : undefined
       }
       emptyTitle="Sin conceptos asignados"
       emptyMessage="Este contrato todavía no tiene conceptos asignados."

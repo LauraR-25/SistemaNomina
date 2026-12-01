@@ -14,6 +14,9 @@ let refrescando = null;
 let manejadores = {
   onSesionRenovada: null,
   onSesionExpirada: null,
+  onRenovacionIniciada: null,
+  onRenovacionFinalizada: null,
+  onAccesoDenegado: null,
 };
 
 export function configurarSesionApi(sesion) {
@@ -97,8 +100,10 @@ async function ejecutarRefresh() {
 
 function renovarSesion() {
   if (!refrescando) {
+    manejadores.onRenovacionIniciada?.();
     refrescando = ejecutarRefresh().finally(() => {
       refrescando = null;
+      manejadores.onRenovacionFinalizada?.();
     });
   }
   return refrescando;
@@ -125,7 +130,16 @@ export async function peticionApi(endpoint, opciones = {}) {
     }
   }
 
-  return normalizarRespuesta(response, data);
+  const resultado = normalizarRespuesta(response, data);
+
+  if (resultado.status === 403 && resultado.code !== 'DEBE_CAMBIAR_CLAVE') {
+    manejadores.onAccesoDenegado?.({
+      code: resultado.code,
+      mensaje: resultado.message,
+    });
+  }
+
+  return resultado;
 }
 
 export const api = {

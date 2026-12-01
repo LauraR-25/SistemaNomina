@@ -5,6 +5,7 @@ export function useSeguridad() {
   const [usuarios, setUsuarios] = useState([]);
   const [perfiles, setPerfiles] = useState([]);
   const [opciones, setOpciones] = useState([]);
+  const [metodos, setMetodos] = useState([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
 
@@ -43,12 +44,19 @@ export function useSeguridad() {
     const data = await ejecutar(() => api.get('/seguridad/opciones'));
     if (Array.isArray(data)) setOpciones(data);
   }, [ejecutar]);
+  const cargarMetodos = useCallback(async () => {
+    const data = await ejecutar(() => api.get('/seguridad/metodos'));
+    if (Array.isArray(data)) setMetodos(data);
+  }, [ejecutar]);
   const cargarPermisos = useCallback(
     (perfilId) => ejecutar(() => api.get(`/seguridad/perfiles/${perfilId}/permisos`)),
     [ejecutar]
   );
   const guardarPermisos = useCallback(
-    (perfilId, opcionIds) => ejecutar(() => api.put(`/seguridad/perfiles/${perfilId}/permisos`, { opcion_ids: opcionIds })),
+    (perfilId, opcionIds, metodoIds = undefined) => ejecutar(() => api.put(`/seguridad/perfiles/${perfilId}/permisos`, {
+      opcion_ids: opcionIds,
+      ...(Array.isArray(metodoIds) ? { metodo_ids: metodoIds } : {}),
+    })),
     [ejecutar]
   );
 
@@ -56,6 +64,7 @@ export function useSeguridad() {
     usuarios,
     perfiles,
     opciones,
+    metodos,
     loading,
     error,
     cargarUsuarios,
@@ -69,6 +78,7 @@ export function useSeguridad() {
     actualizarPerfil,
     eliminarPerfil,
     cargarOpciones,
+    cargarMetodos,
     cargarPermisos,
     guardarPermisos,
   };
