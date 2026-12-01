@@ -1,3 +1,6 @@
+import { DEMO_LOCAL_ENABLED } from './local-demo.config.js';
+import { ejecutarSolicitudDemoLocal } from './local-demo.service.js';
+
 const BASE_URL =
   import.meta.env.VITE_API_URL
     ? `${import.meta.env.VITE_API_URL.replace(/\/$/, '')}/api`
@@ -110,11 +113,17 @@ function renovarSesion() {
 }
 
 export function renovarSesionApi() {
+  if (sesionActiva?.modoDemoLocal && DEMO_LOCAL_ENABLED) {
+    return Promise.resolve(sesionActiva);
+  }
   return renovarSesion();
 }
 
 export async function peticionApi(endpoint, opciones = {}) {
   const ruta = endpoint.startsWith('/') ? endpoint : `/${endpoint}`;
+  if (sesionActiva?.modoDemoLocal && DEMO_LOCAL_ENABLED) {
+    return ejecutarSolicitudDemoLocal(ruta, opciones, sesionActiva);
+  }
   const url = `${BASE_URL}${ruta}`;
   const omitirRefresh = RUTAS_SIN_REFRESH.has(ruta);
 

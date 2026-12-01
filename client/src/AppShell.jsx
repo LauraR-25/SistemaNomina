@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { MODULOS_NAVEGACION } from './config/navigation.config.js';
 import { REGISTRO_PAGINAS } from './config/paginas.config.js';
 import { EmptyState } from './components/common/data/EmptyState/index.js';
+import { Alert } from './components/common/feedback/Alert/index.js';
 import { ErrorBoundary } from './components/common/feedback/ErrorBoundary/index.js';
 import { Loader } from './components/common/feedback/Loader/index.js';
 import { useAuth } from './hooks/auth-rbac/useAuth.js';
@@ -155,6 +156,13 @@ export function AppShell() {
         onNavegar={navegar}
         onCerrarSesion={manejarCerrarSesion}
       >
+        {sesion?.modoDemoLocal && (
+          <Alert
+            variant="warning"
+            titulo="Demostración offline"
+            descripcion="Los cambios se guardan únicamente en el almacenamiento local de este navegador. No se envían a ningún servidor ni base de datos."
+          />
+        )}
         <ErrorBoundary key={`${ruta}|${subruta ?? ''}`}>{contenido}</ErrorBoundary>
       </MainLayout>
     );

@@ -7,6 +7,8 @@ import { useAuth } from '../../hooks/auth-rbac/useAuth.js';
 import { CuentaAccesoForm } from './CuentaAccesoForm.jsx';
 import { resolverNotificacionLogin } from './loginPage.model.js';
 import { verificarCorreoCuenta } from '../../services/cuenta-publica.service.js';
+import { DEMO_LOCAL_ENABLED } from '../../services/local-demo.config.js';
+import { DEMO_LOCAL_CREDENTIALS } from '../../services/local-demo.service.js';
 import styles from './LoginPage.module.css';
 
 export function LoginPage({ onContinuar }) {
@@ -112,6 +114,8 @@ export function LoginPage({ onContinuar }) {
               onSubmit={manejarEnvio}
               loading={loading}
               notificacion={notificacionVisible}
+              modoDemoLocal={DEMO_LOCAL_ENABLED}
+              credencialesDemo={DEMO_LOCAL_ENABLED ? DEMO_LOCAL_CREDENTIALS : null}
             />
             <div className={styles.acciones}>
               <button

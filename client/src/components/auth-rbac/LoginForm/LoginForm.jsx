@@ -12,8 +12,23 @@ import {
 } from './loginForm.model.js';
 import styles from './LoginForm.module.css';
 
-export function LoginForm({ onSubmit, loading = false, notificacion = null }) {
-  const [credenciales, setCredenciales] = useState(crearEstadoLoginInicial);
+export function LoginForm({
+  onSubmit,
+  loading = false,
+  notificacion = null,
+  modoDemoLocal = false,
+  credencialesDemo = null,
+}) {
+  const [credenciales, setCredenciales] = useState(() => ({
+    ...crearEstadoLoginInicial(),
+    ...(modoDemoLocal && credencialesDemo
+      ? {
+          username: credencialesDemo.username,
+          password: credencialesDemo.password,
+          empresa: credencialesDemo.rif,
+        }
+      : {}),
+  }));
   const [errores, setErrores] = useState(crearErroresLogin);
 
   const cargando = loading || credenciales.loading;
@@ -50,6 +65,14 @@ export function LoginForm({ onSubmit, loading = false, notificacion = null }) {
           Ingresa tus credenciales para continuar con tu jornada.
         </p>
       </div>
+
+      {modoDemoLocal && credencialesDemo && (
+        <Alert
+          variant="info"
+          titulo="Modo demostración local"
+          descripcion={`Usuario: ${credencialesDemo.username} · Contraseña: ${credencialesDemo.password} · RIF: ${credencialesDemo.rif}. Puedes crear cuentas demo; los datos se guardan solo en este navegador.`}
+        />
+      )}
 
       <div className={styles.campos}>
         <FormField label="Usuario" required error={errores.username}>

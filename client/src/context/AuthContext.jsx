@@ -13,6 +13,8 @@ import {
   renovarSesionApi,
 } from '../services/api.js';
 import { enviarLogin } from '../services/auth-rbac.service.js';
+import { DEMO_LOCAL_ENABLED } from '../services/local-demo.config.js';
+import { normalizarSesionDemoLocal } from '../services/local-demo.service.js';
 
 const STORAGE_KEY = 'nomina_sesion';
 
@@ -25,7 +27,8 @@ export function AuthProvider({ children }) {
       if (!guardada) return null;
       const sesionGuardada = JSON.parse(guardada);
       if (!sesionGuardada?.token) return null;
-      return sesionGuardada;
+      if (sesionGuardada.modoDemoLocal && !DEMO_LOCAL_ENABLED) return null;
+      return normalizarSesionDemoLocal(sesionGuardada);
     } catch {
       return null;
     }
@@ -77,6 +80,7 @@ export function AuthProvider({ children }) {
     if (refrescoInicial.current) return;
     refrescoInicial.current = true;
     if (!sesion?.token) return undefined;
+    if (sesion.modoDemoLocal) return undefined;
 
     let activo = true;
 
@@ -184,16 +188,19 @@ export function AuthProvider({ children }) {
   }
 
   async function refrescarSesion() {
+    if (sesion?.modoDemoLocal) return sesion;
     const sesionNueva = await renovarSesionApi();
     if (sesionNueva) setSesion(sesionNueva);
     return sesionNueva;
   }
 
   function cerrarSesion() {
-    void peticionApi('/auth/logout', {
-      method: 'POST',
-      body: JSON.stringify({}),
-    }).catch(() => {});
+    if (!sesion?.modoDemoLocal) {
+      void peticionApi('/auth/logout', {
+        method: 'POST',
+        body: JSON.stringify({}),
+      }).catch(() => {});
+    }
     setSesion(null);
     setSeguridadNominaAceptada(false);
     setAccesoDenegado(null);
