@@ -65,7 +65,7 @@ export function validarCambioClave(body = {}) {
   };
 }
 
-function validarClaveNueva(nueva, confirmar, errores) {
+function validarRequisitosClaveNueva(nueva, errores) {
   if (typeof nueva !== 'string' || nueva.length === 0) {
     errores.push('Debes ingresar una contraseña nueva.');
   } else {
@@ -76,7 +76,10 @@ function validarClaveNueva(nueva, confirmar, errores) {
       errores.push('La contraseña no puede exceder 72 bytes.');
     }
   }
+}
 
+function validarClaveNueva(nueva, confirmar, errores) {
+  validarRequisitosClaveNueva(nueva, errores);
   if (typeof confirmar !== 'string' || nueva !== confirmar) {
     errores.push('La confirmación de la contraseña no coincide.');
   }
@@ -86,13 +89,10 @@ export function validarSolicitudRestablecimiento(body = {}) {
   const errores = [];
   const username =
     typeof body.username === 'string' ? body.username.trim().toLowerCase() : '';
-  const empresa =
-    typeof body.empresa === 'string' ? body.empresa.trim().toUpperCase() : '';
   const email =
     typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
 
   if (!username || username.length > 60) errores.push('Ingresa un usuario válido.');
-  if (!empresa || empresa.length > 30) errores.push('Ingresa el RIF de tu empresa.');
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 120) {
     errores.push('Ingresa un correo electrónico válido.');
   }
@@ -100,14 +100,12 @@ export function validarSolicitudRestablecimiento(body = {}) {
   return {
     valido: errores.length === 0,
     errores,
-    datos: { username, empresa, email },
+    datos: { username, email },
   };
 }
 
 export function validarSolicitudCuenta(body = {}) {
   const errores = [];
-  const empresa =
-    typeof body.empresa === 'string' ? body.empresa.trim().toUpperCase() : '';
   const cedula =
     typeof body.cedula === 'string' ? body.cedula.trim().toUpperCase() : '';
   const username =
@@ -115,9 +113,7 @@ export function validarSolicitudCuenta(body = {}) {
   const email =
     typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
   const password = typeof body.password === 'string' ? body.password : '';
-  const confirmar = typeof body.confirmar === 'string' ? body.confirmar : '';
 
-  if (!empresa || empresa.length > 30) errores.push('Ingresa el RIF de tu empresa.');
   if (!cedula || cedula.length > 20) errores.push('Ingresa una cédula válida.');
   if (!username || username.length > 60) {
     errores.push('Ingresa un nombre de usuario válido.');
@@ -125,12 +121,12 @@ export function validarSolicitudCuenta(body = {}) {
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 120) {
     errores.push('Ingresa un correo electrónico válido.');
   }
-  validarClaveNueva(password, confirmar, errores);
+  validarRequisitosClaveNueva(password, errores);
 
   return {
     valido: errores.length === 0,
     errores,
-    datos: { empresa, cedula, username, email, password },
+    datos: { cedula, username, email, password },
   };
 }
 

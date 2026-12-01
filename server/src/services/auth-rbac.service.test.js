@@ -96,6 +96,36 @@ test('el login exitoso reinicia intentos y registra ultimo_acceso', async () => 
   assert.deepEqual(actualizacion.params, [usuario.usuario_id]);
 });
 
+test('el login carga los perfiles usando la empresa del usuario', async () => {
+  const { dependencias } = crearDependencias({ actualizarPassword: true });
+  const perfiles = [{ id: 1, nombre_perfil: 'ADMIN' }];
+  const opciones = [{ nombre: 'RRHH' }];
+  let argumentosAutorizacion;
+  dependencias.cargarPerfilesOpciones = async (...argumentos) => {
+    argumentosAutorizacion = argumentos;
+    return { perfiles, opciones, metodos: [] };
+  };
+  dependencias.armarSesion = (_user, perfilesSesion, opcionesSesion, metodos) => ({
+    perfiles: perfilesSesion,
+    opciones: opcionesSesion,
+    metodos,
+  });
+
+  const resultado = await autenticarUsuario(
+    {
+      username: 'ana',
+      password: 'correcta',
+      empresaRif: 'J-40123456-7',
+    },
+    dependencias
+  );
+
+  assert.equal(argumentosAutorizacion[1], usuario.usuario_id);
+  assert.equal(argumentosAutorizacion[2], usuario.empresa_id);
+  assert.deepEqual(resultado.sesion.perfiles, perfiles);
+  assert.deepEqual(resultado.sesion.opciones, opciones);
+});
+
 test('el login encuentra usuarios sin distinguir mayúsculas', async () => {
   const { consultas, dependencias } = crearDependencias({
     actualizarPassword: true,

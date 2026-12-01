@@ -260,7 +260,8 @@ export async function autenticarUsuario({
 
     const { perfiles, opciones, metodos } = await cargarAutorizacion(
       client,
-      user.usuario_id
+      user.usuario_id,
+      user.empresa_id
     );
 
     const refresh = await emitirRefresh({

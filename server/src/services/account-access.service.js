@@ -75,14 +75,13 @@ export async function solicitarRestablecimiento(datos, dependencias = {}) {
        INNER JOIN empresa e ON e.id = u.empresa_id
        INNER JOIN persona p ON p.id = u.persona_id
        WHERE lower(u.username) = lower($1)
-         AND upper(e.rif) = upper($2)
-         AND lower(p.email) = lower($3)
+         AND lower(p.email) = lower($2)
          AND e.activo = TRUE
          AND u.activo = TRUE
          AND p.estado = 'ACTIVO'
        LIMIT 2
        FOR UPDATE OF u`,
-      [datos.username, datos.empresa, datos.email]
+      [datos.username, datos.email]
     );
 
     if (encontrado.rows.length !== 1) return null;
@@ -208,16 +207,15 @@ export async function solicitarCuenta(datos, dependencias = {}) {
     solicitudCreada = await enTransaccion(db, async (client) => {
       const persona = await client.query(
         `SELECT p.id, p.email, e.id AS empresa_id
-         FROM empresa e
-         INNER JOIN persona p ON p.empresa_id = e.id
-         WHERE upper(e.rif) = upper($1)
+         FROM persona p
+         INNER JOIN empresa e ON e.id = p.empresa_id
+         WHERE lower(p.email) = lower($1)
            AND upper(p.cedula) = upper($2)
-           AND lower(p.email) = lower($3)
            AND p.estado = 'ACTIVO'
            AND e.activo = TRUE
          LIMIT 2
          FOR UPDATE OF p`,
-        [datos.empresa, datos.cedula, datos.email]
+        [datos.email, datos.cedula]
       );
       if (persona.rows.length !== 1) return false;
       const registroPersona = persona.rows[0];

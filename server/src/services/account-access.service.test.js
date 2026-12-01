@@ -38,8 +38,6 @@ test('la solicitud de cuenta no revela si la persona ya tiene usuario', async ()
 
   const resultado = await solicitarCuenta(
     {
-      empresa: 'J-40123456-7',
-      cedula: 'V-123',
       username: 'ana',
       email: 'ana@example.com',
       password: 'ClaveSegura1',
@@ -59,6 +57,52 @@ test('la solicitud de cuenta no revela si la persona ya tiene usuario', async ()
   });
   assert.equal(consultas.some((sql) => sql.includes('INSERT INTO solicitud_cuenta')), false);
   assert.equal(consultas.includes('COMMIT'), true);
+});
+
+test('el registro por correo rechaza coincidencias de personas ambiguas', async () => {
+  const consultas = [];
+  let correoEnviado = false;
+  const db = crearPool(async (sql, parametros = []) => {
+    consultas.push({ sql, parametros });
+    if (sql.includes('SELECT p.id, p.email')) {
+      return {
+        rows: [
+          { id: 'persona-1', email: 'ana@example.com', empresa_id: 'empresa-1' },
+          { id: 'persona-2', email: 'ana@example.com', empresa_id: 'empresa-2' },
+        ],
+      };
+    }
+    return { rows: [] };
+  });
+
+  const resultado = await solicitarCuenta(
+    {
+      cedula: 'V-123',
+      username: 'ana',
+      email: 'ana@example.com',
+      password: 'ClaveSegura1',
+    },
+    {
+      pool: db,
+      configuracionCorreo: () => ({ host: 'smtp.example.com' }),
+      enviarCorreo: async () => {
+        correoEnviado = true;
+      },
+    }
+  );
+  const busquedaPersona = consultas.find(({ sql }) =>
+    sql.includes('SELECT p.id, p.email')
+  );
+
+  assert.match(resultado.message, /persona activa/i);
+  assert.equal(busquedaPersona.parametros.length, 2);
+  assert.match(busquedaPersona.sql, /lower\(p\.email\) = lower\(\$1\)/);
+  assert.match(busquedaPersona.sql, /upper\(p\.cedula\) = upper\(\$2\)/);
+  assert.equal(
+    consultas.some(({ sql }) => sql.includes('INSERT INTO solicitud_cuenta')),
+    false
+  );
+  assert.equal(correoEnviado, false);
 });
 
 test('la solicitud se guarda por verificar y envía el enlace al correo de la ficha', async () => {
@@ -85,7 +129,6 @@ test('la solicitud se guarda por verificar y envía el enlace al correo de la fi
 
   const resultado = await solicitarCuenta(
     {
-      empresa: 'J-40123456-7',
       cedula: 'V-123',
       username: 'ana',
       email: 'ana@example.com',
@@ -142,7 +185,6 @@ test('reenviar una solicitud aún no verificada genera un enlace nuevo', async (
 
   const resultado = await solicitarCuenta(
     {
-      empresa: 'J-40123456-7',
       cedula: 'V-123',
       username: 'ana',
       email: 'ana@example.com',
@@ -195,7 +237,6 @@ test('si falla el correo, la solicitud queda expirada y no bloquea un nuevo inte
   await assert.rejects(
     solicitarCuenta(
       {
-        empresa: 'J-40123456-7',
         cedula: 'V-123',
         username: 'ana',
         email: 'ana@example.com',
@@ -391,7 +432,7 @@ test('una solicitud de recuperación desconocida devuelve el mismo mensaje gené
   });
 
   const resultado = await solicitarRestablecimiento(
-    { username: 'no-existe', empresa: 'J-40123456-7', email: 'x@example.com' },
+    { username: 'no-existe', email: 'x@example.com' },
     {
       pool: db,
       env: {},

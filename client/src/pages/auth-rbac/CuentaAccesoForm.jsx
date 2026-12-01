@@ -20,7 +20,7 @@ const TITULOS = {
 const DESCRIPCIONES = {
   recuperar: 'Te enviaremos un enlace al correo registrado en tu ficha de personal.',
   registrar:
-    'Enviaremos un enlace al correo registrado en RR. HH. Debes verificarlo antes de que RR. HH. pueda aprobar la solicitud.',
+    'Ingresa el correo que tienes registrado en RR. HH. Debes verificarlo antes de que RR. HH. pueda aprobar la solicitud.',
   restablecer: 'Elige una contraseña segura para volver a ingresar al sistema.',
 };
 
@@ -31,7 +31,6 @@ export function CuentaAccesoForm({
   onRestablecida,
 }) {
   const [campos, setCampos] = useState({
-    empresa: '',
     cedula: '',
     username: '',
     email: '',
@@ -56,12 +55,16 @@ export function CuentaAccesoForm({
       let resultado;
       if (vista === 'recuperar') {
         resultado = await solicitarRestablecimiento({
-          empresa: campos.empresa,
           username: campos.username,
           email: campos.email,
         });
       } else if (vista === 'registrar') {
-        resultado = await solicitarCuenta(campos);
+        resultado = await solicitarCuenta({
+          cedula: campos.cedula,
+          email: campos.email,
+          username: campos.username,
+          password: campos.password,
+        });
       } else {
         resultado = await restablecerClave({
           token,
@@ -101,20 +104,6 @@ export function CuentaAccesoForm({
       </header>
 
       <form className={styles.formulario} onSubmit={enviar}>
-        {vista !== 'restablecer' && (
-          <FormField label="Empresa (RIF)" required>
-            <Input
-              name="empresa"
-              autoComplete="organization"
-              placeholder="J-12345678-9"
-              value={campos.empresa}
-              onChange={(evento) => actualizar('empresa', evento.target.value)}
-              required
-              disabled={cargando}
-            />
-          </FormField>
-        )}
-
         {vista === 'recuperar' && (
           <>
             <FormField label="Usuario" required>
@@ -143,22 +132,12 @@ export function CuentaAccesoForm({
 
         {vista === 'registrar' && (
           <>
-            <FormField label="Cédula" required>
+            <FormField label="Cédula registrada en Recursos Humanos" required>
               <Input
                 name="cedula"
                 autoComplete="off"
                 value={campos.cedula}
                 onChange={(evento) => actualizar('cedula', evento.target.value)}
-                required
-                disabled={cargando}
-              />
-            </FormField>
-            <FormField label="Usuario deseado" required>
-              <Input
-                name="username"
-                autoComplete="username"
-                value={campos.username}
-                onChange={(evento) => actualizar('username', evento.target.value)}
                 required
                 disabled={cargando}
               />
@@ -174,13 +153,23 @@ export function CuentaAccesoForm({
                 disabled={cargando}
               />
             </FormField>
+            <FormField label="Nombre de usuario" required>
+              <Input
+                name="username"
+                autoComplete="username"
+                value={campos.username}
+                onChange={(evento) => actualizar('username', evento.target.value)}
+                required
+                disabled={cargando}
+              />
+            </FormField>
           </>
         )}
 
         {vista !== 'recuperar' && (
           <>
             <FormField
-              label="Contraseña"
+              label={vista === 'registrar' ? 'Contraseña nueva' : 'Contraseña'}
               required
               hint="Mínimo 8 caracteres, una mayúscula y un número."
             >
@@ -193,16 +182,18 @@ export function CuentaAccesoForm({
                 disabled={cargando}
               />
             </FormField>
-            <FormField label="Confirmar contraseña" required>
-              <PasswordField
-                name="confirmar"
-                autoComplete="new-password"
-                value={campos.confirmar}
-                onChange={(evento) => actualizar('confirmar', evento.target.value)}
-                required
-                disabled={cargando}
-              />
-            </FormField>
+            {vista === 'restablecer' && (
+              <FormField label="Confirmar contraseña" required>
+                <PasswordField
+                  name="confirmar"
+                  autoComplete="new-password"
+                  value={campos.confirmar}
+                  onChange={(evento) => actualizar('confirmar', evento.target.value)}
+                  required
+                  disabled={cargando}
+                />
+              </FormField>
+            )}
           </>
         )}
 

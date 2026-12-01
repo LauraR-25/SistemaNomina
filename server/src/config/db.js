@@ -1,7 +1,8 @@
 import pg from 'pg';
-import dotenv from 'dotenv';
+import { cargarEntorno } from './env.js';
+import { sslPostgres } from './postgres-options.js';
 
-dotenv.config();
+cargarEntorno();
 
 const { Pool } = pg;
 
@@ -16,9 +17,7 @@ export const pool = new Pool({
   max: 10,
   idleTimeoutMillis: 30000,
   connectionTimeoutMillis: 15000,
-  ssl: {
-    rejectUnauthorized: false,
-  },
+  ssl: sslPostgres(connectionString),
 });
 
 pool.on('error', (err) => {

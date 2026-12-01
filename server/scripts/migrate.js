@@ -2,9 +2,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import pg from 'pg';
-import dotenv from 'dotenv';
+import { cargarEntorno } from '../src/config/env.js';
+import { sslPostgres } from '../src/config/postgres-options.js';
 
-dotenv.config();
+cargarEntorno();
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -25,9 +26,7 @@ const pool = new Pool({
   connectionString: migrationConnectionString,
   max: 2,
   connectionTimeoutMillis: 15000,
-  ssl: {
-    rejectUnauthorized: false,
-  },
+  ssl: sslPostgres(migrationConnectionString),
 });
 
 async function runMigrations() {
