@@ -1,4 +1,4 @@
-﻿import {
+import {
   validarActualizarCargo,
   validarCrearCargo,
 } from '../validators/rrhh-contratos.validator.js';

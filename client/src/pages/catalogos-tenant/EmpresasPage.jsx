@@ -126,7 +126,7 @@ export function EmpresasPage({ onNavegar }) {
         ]}
         badge={{ etiqueta: `${registros.length} registros`, variante: 'neutral' }}
         actions={
-          puedeCrear ? (
+          puedeCrear && esAdmin ? (
             <Button iconLeft="plus" onClick={abrirNuevo}>
               Nueva empresa
             </Button>
@@ -179,7 +179,7 @@ export function EmpresasPage({ onNavegar }) {
       <Modal
         abierto={modal.abierto}
         onClose={cerrarModal}
-        titulo={modal.registro ? 'Editar empresa' : 'Nueva empresa'}
+        titulo={modal.registro ? 'Editar empresa' : esAdmin ? 'Nueva empresa' : 'Empresa'}
         descripcion={
           modal.registro
             ? 'Actualiza los datos de la empresa seleccionada. País y RIF no se cambian si hay datos dependientes.'

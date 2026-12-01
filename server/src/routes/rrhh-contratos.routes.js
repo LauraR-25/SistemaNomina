@@ -1,4 +1,4 @@
-﻿import { Router } from 'express';
+import { Router } from 'express';
 import { deleteCargo, getCargo, getCargos, patchCargo, postCargo } from '../controllers/cargos.controller.js';
 import { getContrato, getContratos, getHistorialSalarios, patchContrato, patchEstadoContrato, postCambioSalario, postContrato } from '../controllers/contratos.controller.js';
 import { deletePersona, getPersona, getPersonas, patchPersona, postPersona } from '../controllers/rrhh-contratos.controller.js';

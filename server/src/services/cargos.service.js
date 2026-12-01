@@ -1,4 +1,4 @@
-﻿import { pool } from '../config/db.js';
+import { pool } from '../config/db.js';
 
 function errorNegocio(status, message) {
   const err = new Error(message);

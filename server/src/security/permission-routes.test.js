@@ -147,6 +147,41 @@ test('cada permiso respeta la matriz por perfil y admite perfiles combinados', (
   }
 });
 
+
+test('reglas de negocio clave: RRHH registra y aprueba novedades/horas; contador no crea registros', () => {
+  const idPorPerfil = new Map(PERFILES.map((perfil, index) => [perfil, index + 1]));
+  const mapa = crearMapaPermisosMetodos(
+    RUTAS_CON_PERMISO.flatMap((ruta) =>
+      ruta.perfiles.map((perfil) => ({
+        subsistema: ruta.subsistema,
+        clase: ruta.clase,
+        metodo: ruta.metodo,
+        perfil_id: idPorPerfil.get(perfil),
+      }))
+    )
+  );
+  const casos = [
+    { metodo: 'GET', path: '/conceptos/novedades', perfil: 'CONTADOR', esperado: true },
+    { metodo: 'POST', path: '/conceptos/novedades', perfil: 'CONTADOR', esperado: false },
+    { metodo: 'PATCH', path: '/conceptos/novedades/:id/estado', perfil: 'CONTADOR', esperado: true },
+    { metodo: 'POST', path: '/conceptos/horas', perfil: 'CONTADOR', esperado: false },
+    { metodo: 'PATCH', path: '/conceptos/horas/:id/estado', perfil: 'RRHH', esperado: true },
+    { metodo: 'POST', path: '/prestamos', perfil: 'CONTADOR', esperado: false },
+    { metodo: 'PATCH', path: '/prestamos/cuotas/:id', perfil: 'CONTADOR', esperado: true },
+  ];
+
+  for (const caso of casos) {
+    const ruta = RUTAS_CON_PERMISO.find(
+      (item) => item.httpMethod === caso.metodo && item.path === caso.path
+    );
+    assert.ok(ruta, `Falta regla ${caso.metodo} ${caso.path}`);
+    assert.equal(
+      tienePermisoMetodo(mapa, { ...ruta, perfilIds: [idPorPerfil.get(caso.perfil)] }),
+      caso.esperado,
+      `${caso.perfil} ${caso.metodo} ${caso.path}`
+    );
+  }
+});
 test('una ruta no autenticada obtiene 401 antes de comprobar perfiles', () => {
   const ruta = RUTAS_CON_PERMISO[0];
   const middleware = crearMiddlewareRequerirMetodo(
