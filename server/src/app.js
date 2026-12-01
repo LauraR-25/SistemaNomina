@@ -7,7 +7,11 @@ import { middlewareCookies } from './utils/cookies.js';
 
 const app = express();
 
-const origenesPermitidos = (process.env.CLIENT_ORIGIN || 'http://localhost:5173')
+const origenesLocales = [
+  'http://localhost:5173',
+  ...(process.env.NODE_ENV === 'production' ? [] : ['http://localhost:5174']),
+].join(',');
+const origenesPermitidos = (process.env.CLIENT_ORIGIN || origenesLocales)
   .split(',')
   .map((origen) => origen.trim())
   .filter(Boolean);

@@ -518,7 +518,12 @@ export async function listarRecibos(empresaId, filtros = {}) {
   }));
 }
 
-export async function obtenerRecibo(reciboId, empresaId, personaId = null) {
+export async function obtenerRecibo(
+  reciboId,
+  empresaId,
+  personaId = null,
+  cliente = pool
+) {
   if (!empresaId) throw fallar(400, 'Debes indicar la empresa de la sesión (x-empresa-id).');
 
   const valores = [reciboId, empresaId];
@@ -527,7 +532,7 @@ export async function obtenerRecibo(reciboId, empresaId, personaId = null) {
     valores.push(personaId);
     condicionPersona = ` AND c.persona_id = $${valores.length}`;
   }
-  const res = await pool.query(
+  const res = await cliente.query(
     `SELECT rp.*,
             c.persona_id, c.cargo_id,
             p.cedula, p.primer_nombre, p.segundo_nombre,
@@ -546,7 +551,7 @@ export async function obtenerRecibo(reciboId, empresaId, personaId = null) {
   if (!res.rows[0]) throw fallar(404, 'El recibo no fue encontrado.');
 
   const recibo = res.rows[0];
-  const detallesRes = await pool.query(
+  const detallesRes = await cliente.query(
     `SELECT dr.*, co.codigo, co.nombre, co.tipo_concepto
      FROM detalle_recibo dr
      INNER JOIN concepto co ON co.id = dr.concepto_id
@@ -591,7 +596,8 @@ export async function pagarRecibo({ reciboId, empresaId, usuarioId, datos }) {
        FROM recibo_pago rp
        INNER JOIN periodo_nomina pn ON pn.id = rp.periodo_id
        INNER JOIN contrato c ON c.id = rp.contrato_id
-       WHERE rp.id = $1 AND rp.empresa_id = $2`,
+       WHERE rp.id = $1 AND rp.empresa_id = $2
+       FOR UPDATE OF rp, pn`,
       [reciboId, empresaId]
     );
     if (!reciboRes.rows[0]) throw fallar(404, 'El recibo no fue encontrado.');
@@ -619,7 +625,7 @@ export async function pagarRecibo({ reciboId, empresaId, usuarioId, datos }) {
       }
     }
 
-    await client.query(
+    const pagoRes = await client.query(
       `UPDATE recibo_pago
        SET estado = 'PAGADO',
            metodo_pago = $2::metodo_pago,
@@ -627,7 +633,8 @@ export async function pagarRecibo({ reciboId, empresaId, usuarioId, datos }) {
            cuenta_bancaria_id = $4::UUID,
            pagado_por = $5::UUID,
            fecha_pago = now()
-       WHERE id = $1 AND empresa_id = $6`,
+       WHERE id = $1 AND empresa_id = $6 AND estado = 'PENDIENTE'
+       RETURNING id`,
       [
         reciboId,
         datos.metodoPago,
@@ -637,6 +644,9 @@ export async function pagarRecibo({ reciboId, empresaId, usuarioId, datos }) {
         empresaId,
       ]
     );
+    if (pagoRes.rowCount !== 1) {
+      throw fallar(409, 'El recibo ya no está pendiente de pago.');
+    }
 
     const pendientesRes = await client.query(
       `SELECT COUNT(*) AS pendientes
@@ -656,7 +666,7 @@ export async function pagarRecibo({ reciboId, empresaId, usuarioId, datos }) {
       );
     }
 
-    return obtenerRecibo(reciboId, empresaId);
+    return obtenerRecibo(reciboId, empresaId, null, client);
   });
 }
 

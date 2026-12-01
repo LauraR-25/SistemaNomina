@@ -13,11 +13,10 @@ export function LoginPage({ onContinuar }) {
   const { iniciarSesion, cerrarSesion, loading, notificacion } = useAuth();
   const temporizador = useRef(null);
   const verificacionIniciada = useRef(false);
-  const tokenVerificar = useRef(
-    new URLSearchParams(window.location.search).get('verificar-cuenta') || ''
-  );
+  const tokenVerificar =
+    new URLSearchParams(window.location.search).get('verificar-cuenta') || '';
   const [estadoVerificacion, setEstadoVerificacion] = useState(
-    tokenVerificar.current ? { cargando: true } : null
+    tokenVerificar ? { cargando: true } : null
   );
   const [estadoLogin, setEstadoLogin] = useState(null);
   const [tokenRestablecer, setTokenRestablecer] = useState(
@@ -36,12 +35,11 @@ export function LoginPage({ onContinuar }) {
   );
 
   useEffect(() => {
-    const token = tokenVerificar.current;
-    if (!token || verificacionIniciada.current) return;
+    if (!tokenVerificar || verificacionIniciada.current) return;
     verificacionIniciada.current = true;
     window.history.replaceState({}, '', window.location.pathname);
 
-    verificarCorreoCuenta({ token })
+    verificarCorreoCuenta({ token: tokenVerificar })
       .then((resultado) => setEstadoVerificacion({
         cargando: false,
         ok: resultado.ok,
@@ -52,7 +50,7 @@ export function LoginPage({ onContinuar }) {
         ok: false,
         mensaje: 'No fue posible verificar el correo. Inténtalo nuevamente.',
       }));
-  }, []);
+  }, [tokenVerificar]);
 
   async function manejarEnvio(credenciales) {
     if (temporizador.current) {
